@@ -242,6 +242,25 @@ static UIView* _splashView = nil; // 启动图, 首屏加载完成后隐藏, 否
     [self speedUpWebView:webview];
     if (g_wind_type == 0) {
         _splashView.hidden = YES; // 页面已渲染, 撤掉启动图, 避免状态栏/底部安全区露出浅灰
+        // 把安全区高度交给页面, 避免标题压到状态栏
+        CGFloat sat = 54.0, sab = 24.0;
+        if (@available(iOS 11.0, *)) {
+            UIEdgeInsets ins = self.view.safeAreaInsets;
+            if (ins.top > 1) sat = ins.top;
+            if (ins.bottom > 1) sab = ins.bottom;
+        }
+        if (@available(iOS 13.0, *)) {
+            UIWindowScene* sc = self.view.window.windowScene;
+            if (sc.statusBarManager != nil) {
+                CGFloat sbh = sc.statusBarManager.statusBarFrame.size.height;
+                if (sbh > sat) sat = sbh;
+            }
+        }
+        NSString* js = [NSString stringWithFormat:
+            @"document.documentElement.style.setProperty('--sat','%dpx');"
+            @"document.documentElement.style.setProperty('--sab','%dpx');",
+            (int)lround(sat), (int)lround(sab)];
+        [webview stringByEvaluatingJavaScriptFromString:js];
     }
     if (isDarkMode()) {
         [webview stringByEvaluatingJavaScriptFromString:@"window.app.switch_dark(true)"];

@@ -9,6 +9,12 @@
   <link rel="shortcut icon" href="favicon.ico" />
   <title>ChargeLimiter</title>
   <style>
+    /* --sat / --sab 由原生层按安全区实际高度注入, 这里的值只是兜底 */
+    :root {
+      --sat: 54px;
+      --sab: 24px;
+    }
+
     :root,
     html[data-theme="dark"] {
       --bg: #000;
@@ -25,7 +31,7 @@
       --band: rgba(255, 255, 255, .09);
       --toastbg: rgba(58, 58, 60, .96);
       --toastfg: #fff;
-      --seg: rgba(118, 118, 128, .24);
+      --sw: rgba(120, 120, 128, .32);
     }
 
     html[data-theme="light"] {
@@ -40,10 +46,10 @@
       --red: #ff3b30;
       --blue: #007aff;
       --track: #e3e3e8;
-      --band: rgba(0, 0, 0, .07);
+      --band: rgba(0, 0, 0, .08);
       --toastbg: rgba(40, 40, 42, .92);
       --toastfg: #fff;
-      --seg: rgba(118, 118, 128, .16);
+      --sw: rgba(120, 120, 128, .24);
     }
 
     * {
@@ -59,7 +65,7 @@
 
     body {
       margin: 0;
-      padding: 14px 14px 36px;
+      padding: calc(var(--sat) + 6px) 14px calc(var(--sab) + 16px);
       color: var(--txt);
       font: 15px/1.45 -apple-system, "PingFang SC", "Helvetica Neue", Helvetica, Arial, sans-serif;
       -webkit-text-size-adjust: 100%;
@@ -67,9 +73,10 @@
 
     .top {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
-      margin: 4px 4px 14px;
+      margin: 0 4px 12px;
+      gap: 10px;
     }
 
     .top h1 {
@@ -77,11 +84,43 @@
       font-weight: 600;
       margin: 0;
       letter-spacing: .3px;
+      white-space: nowrap;
     }
 
-    .top span {
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+    }
+
+    .top-right .ver {
       font-size: 12px;
       color: var(--dim);
+    }
+
+    .theme-btn {
+      width: 32px;
+      height: 32px;
+      border: 0;
+      border-radius: 50%;
+      background: var(--card2);
+      color: var(--txt);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: inherit;
+      padding: 0;
+    }
+
+    .theme-btn:active {
+      opacity: .65;
+    }
+
+    .theme-btn svg {
+      width: 18px;
+      height: 18px;
+      display: block;
     }
 
     .card {
@@ -173,38 +212,6 @@
       text-overflow: ellipsis;
     }
 
-    .btns {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-
-    .btn {
-      flex: 1;
-      border: 0;
-      border-radius: 13px;
-      padding: 15px 8px;
-      font-size: 16px;
-      font-weight: 600;
-      color: #fff;
-      background: var(--card2);
-      font-family: inherit;
-    }
-
-    .btn.primary {
-      background: var(--green);
-      color: #000;
-    }
-
-    .btn.danger {
-      background: var(--orange);
-      color: #000;
-    }
-
-    .btn:active {
-      opacity: .75;
-    }
-
     .row {
       display: flex;
       align-items: center;
@@ -222,17 +229,22 @@
       font-size: 15px;
     }
 
+    .row .t.accent {
+      color: var(--blue);
+    }
+
     .row .d {
       font-size: 12px;
       color: var(--dim);
       margin-top: 2px;
+      line-height: 1.4;
     }
 
     .switch {
       width: 51px;
       height: 31px;
       border-radius: 16px;
-      background: var(--card2);
+      background: var(--sw);
       position: relative;
       flex: 0 0 auto;
       transition: background .18s;
@@ -255,6 +267,10 @@
       background: var(--green);
     }
 
+    .switch.on.blue {
+      background: var(--blue);
+    }
+
     .switch.on::after {
       transform: translateX(20px);
     }
@@ -264,31 +280,6 @@
       color: var(--dim);
       margin: 18px 6px 8px;
       letter-spacing: .5px;
-    }
-
-    /* 主题分段控件 */
-    .seg {
-      display: flex;
-      background: var(--seg);
-      border-radius: 10px;
-      padding: 2px;
-      flex: 0 0 auto;
-    }
-
-    .seg > i {
-      font-style: normal;
-      font-size: 13px;
-      padding: 6px 12px;
-      border-radius: 8px;
-      color: var(--txt);
-      opacity: .65;
-    }
-
-    .seg > i.on {
-      background: var(--card);
-      opacity: 1;
-      font-weight: 600;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, .18);
     }
 
     /* 时间滚轮 */
@@ -410,6 +401,7 @@
     .th-hint {
       font-size: 12px;
       color: var(--dim);
+      margin-top: 4px;
     }
 
     .range-wrap {
@@ -526,7 +518,7 @@
     .toast {
       position: fixed;
       left: 50%;
-      bottom: 28px;
+      bottom: calc(var(--sab) + 20px);
       transform: translateX(-50%);
       background: var(--toastbg);
       color: var(--toastfg);
@@ -549,7 +541,20 @@
 <body>
   <div class="top">
     <h1>ChargeLimiter</h1>
-    <span id="ver"></span>
+    <div class="top-right">
+      <span class="ver" id="ver"></span>
+      <button class="theme-btn" id="btnTheme" aria-label="切换主题">
+        <svg id="icoMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" style="display:none">
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+        </svg>
+        <svg id="icoSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4.2" />
+          <path d="M12 2.2v2.2M12 19.6v2.2M2.2 12h2.2M19.6 12h2.2M5.1 5.1l1.6 1.6M17.3 17.3l1.6 1.6M18.9 5.1l-1.6 1.6M6.7 17.3l-1.6 1.6" />
+        </svg>
+      </button>
+    </div>
   </div>
 
   <div class="card batt">
@@ -578,21 +583,17 @@
   <div class="card" style="padding:2px 16px;">
     <div class="row">
       <div>
+        <div class="t" id="chgTitle">正在充电</div>
+        <div class="d">手动开始 / 停止充电；插拔电源后交回自动策略</div>
+      </div>
+      <div class="switch blue" id="swCharge"></div>
+    </div>
+    <div class="row">
+      <div>
         <div class="t">快速充电</div>
         <div class="d">关闭飞行模式 / WiFi / 蓝牙，降低屏幕亮度</div>
       </div>
       <div class="switch" id="swAcc"></div>
-    </div>
-    <div class="row">
-      <div>
-        <div class="t">外观</div>
-        <div class="d">自动跟随系统深色模式</div>
-      </div>
-      <div class="seg" id="segTheme">
-        <i data-mode="auto">自动</i>
-        <i data-mode="light">浅色</i>
-        <i data-mode="dark">深色</i>
-      </div>
     </div>
   </div>
 
@@ -666,28 +667,25 @@
   <script>
     (function () {
       var $ = function (id) { return document.getElementById(id); };
-      var ITEM = 44; // 滚轮单项高度
+      var ITEM = 44;          // 滚轮单项高度
+      var COPIES = 3;         // 循环滚动的重复份数
       var CONF = {};
       var THEME_KEY = 'cl_theme_v1';
-      var sysDark = true;      // 由原生层告知的系统深色状态
-      var themeMode = 'auto';  // auto / light / dark
+      var themeDark = true;   // 自动/浅色/深色已精简为 深/浅 两态
+      var themeSaved = false;
       var lastNativeTheme = '';
 
       function pad(n) { return n < 10 ? '0' + n : '' + n; }
+      function toInt(v) { return parseInt(v, 10) || 0; }
 
       /* ---------------- 主题 ---------------- */
-      function isDarkNow() {
-        return themeMode === 'dark' || (themeMode === 'auto' && sysDark);
-      }
-
-      function notifyNative(dark) {
-        var want = dark ? 'dark' : 'light';
-        if (lastNativeTheme === want) return;
-        lastNativeTheme = want;
-        try {
-          // 交给原生层: 状态栏文字颜色 + 窗口底色
-          document.location = 'cltheme://' + want;
-        } catch (e) { }
+      function applyTheme() {
+        document.documentElement.setAttribute('data-theme', themeDark ? 'dark' : 'light');
+        document.body.classList.toggle('light', !themeDark);
+        $('icoSun').style.display = themeDark ? 'block' : 'none';
+        $('icoMoon').style.display = themeDark ? 'none' : 'block';
+        scheduleNative(themeDark);
+        if (typeof lastDeg === 'number') setRing(lastDeg, lastColor);
       }
 
       var nativeTimer = null, pendingDark = true;
@@ -702,45 +700,42 @@
         }, 150);
       }
 
-      function applyTheme() {
-        var dark = isDarkNow();
-        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-        document.body.classList.toggle('light', !dark);
-        scheduleNative(dark);
-        var btns = $('segTheme').childNodes;
-        for (var i = 0; i < btns.length; i++) {
-          var el = btns[i];
-          if (el.nodeType === 1) el.classList.toggle('on', el.getAttribute('data-mode') === themeMode);
-        }
-        // 环形进度用主题底色重绘
-        if (typeof lastDeg === 'number') setRing(lastDeg, lastColor);
+      function notifyNative(dark) {
+        var want = dark ? 'dark' : 'light';
+        if (lastNativeTheme === want) return;
+        lastNativeTheme = want;
+        try {
+          document.location = 'cltheme://' + want;
+        } catch (e) { }
       }
 
-      function setThemeMode(mode) {
-        themeMode = mode;
-        try { localStorage.setItem(THEME_KEY, mode); } catch (e) { }
+      function setTheme(dark) {
+        themeDark = dark;
+        themeSaved = true;
+        try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch (e) { }
         applyTheme();
       }
 
-      // 原生层在页面加载后回调(系统深色变化时也会回调)
+      // 原生层在页面加载后回调(系统深色状态), 仅在用户从未手动选过时采用
       window.app = {
         switch_dark: function (dark) {
-          sysDark = !!dark;
-          applyTheme();
+          if (!themeSaved) {
+            themeDark = !!dark;
+            applyTheme();
+          }
         }
       };
 
       try {
         var saved = localStorage.getItem(THEME_KEY);
-        if (saved === 'light' || saved === 'dark' || saved === 'auto') themeMode = saved;
+        if (saved === 'light' || saved === 'dark') {
+          themeDark = (saved === 'dark');
+          themeSaved = true;
+        }
       } catch (e) { }
 
-      $('segTheme').onclick = function (e) {
-        var el = e.target;
-        if (!el || el.nodeType !== 1) return;
-        var mode = el.getAttribute('data-mode');
-        if (!mode) return;
-        setThemeMode(mode);
+      $('btnTheme').onclick = function () {
+        setTheme(!themeDark);
       };
 
       /* ---------------- 通信 ---------------- */
@@ -768,11 +763,17 @@
 
       /* ---------------- 电量 ---------------- */
       var lastDeg = null, lastColor = null;
+      var charging = false;
+      var lastToggleTs = 0;
 
       function setRing(deg, color) {
         lastDeg = deg; lastColor = color;
         $('ring').style.background = 'conic-gradient(' + color + ' 0deg, ' + color + ' ' + deg +
           'deg, var(--track) ' + deg + 'deg, var(--track) 360deg)';
+      }
+
+      function getVar(name) {
+        return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#30d158';
       }
 
       function descText(d) {
@@ -798,7 +799,7 @@
         var health = design > 0 ? Math.round(nominal / design * 1000) / 10 : 0;
 
         var ad = d.AdapterDetails || {};
-        var charging = !!d.IsCharging;
+        charging = !!d.IsCharging;
         var plugged = !!d.ExternalConnected || !!d.ExternalChargeCapable || (ad.Description != null);
         var watts = parseFloat(ad.Watts);
         if (isNaN(watts) && ad.Voltage && ad.Current) watts = Math.round(ad.Voltage * ad.Current / 1000) / 1000;
@@ -821,13 +822,15 @@
         $('state').textContent = state;
         $('stateSub').textContent = sub;
 
+        // 手动点过之后 3 秒内不回写, 避免和轮询互相打脸
+        if (Date.now() - lastToggleTs > 3000) {
+          $('swCharge').classList.toggle('on', charging);
+        }
+        $('chgTitle').classList.toggle('accent', charging);
+
         $('health').textContent = health > 0 ? (health + '%') : '--';
         $('desc').textContent = descText(ad.Description);
         $('watts').textContent = (watts > 0 ? watts + ' W' : '--');
-      }
-
-      function getVar(name) {
-        return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#30d158';
       }
 
       /* ---------------- 配置 ---------------- */
@@ -836,7 +839,7 @@
         var c = r.data;
         CONF = c;
 
-        $('ver').textContent = 'v' + (c.ver || '1.6');
+        $('ver').textContent = 'v' + (c.ver || '1.6.1');
 
         $('swAcc').classList.toggle('on', !!c.acc_charge);
         var schedOn = (c.sched_enable === undefined) ? true : !!c.sched_enable;
@@ -871,21 +874,20 @@
         $('now').textContent = text;
       }
 
-      function toInt(v) { return parseInt(v, 10) || 0; }
-
       function splitTime(v, def) {
         if (typeof v !== 'string' || v.indexOf(':') < 0) v = def;
         var p = v.split(':');
         return [pad(toInt(p[0])), pad(toInt(p[1]))];
       }
 
-      /* ---------------- 滚轮 ---------------- */
+      /* ---------------- 循环滚轮 ---------------- */
       function makeCol(container, count, init) {
         var el = document.createElement('div');
         el.className = 'wcol';
+        var total = count * COPIES;
         var html = '<div class="wpad"></div>';
-        for (var i = 0; i < count; i++) {
-          html += '<div class="witem" data-i="' + i + '">' + pad(i) + '</div>';
+        for (var i = 0; i < total; i++) {
+          html += '<div class="witem" data-i="' + i + '">' + pad(i % count) + '</div>';
         }
         html += '<div class="wpad"></div>';
         el.innerHTML = html;
@@ -895,31 +897,39 @@
         var lock = false;
         var timer = null;
 
-        // 先落到初始位置, 服务端配置到达后由 set() 覆盖
-        el.scrollTop = value * ITEM;
-
-        function paintActive(idx) {
+        function paintActive(val) {
           var items = el.getElementsByClassName('witem');
           for (var i = 0; i < items.length; i++) {
-            items[i].className = 'witem' + (i === idx ? ' act' : '');
+            items[i].className = 'witem' + ((i % count) === val ? ' act' : '');
           }
         }
 
         function snap() {
           var idx = Math.round(el.scrollTop / ITEM);
           if (idx < 0) idx = 0;
-          if (idx > count - 1) idx = count - 1;
+          if (idx > total - 1) idx = total - 1;
+
+          // 滑到首/尾的副本里时, 无动画地搬回中间那份, 形成循环
+          var moved = false;
+          if (idx < count) {
+            idx += count;
+            moved = true;
+          } else if (idx >= count * 2) {
+            idx -= count;
+            moved = true;
+          }
           var target = idx * ITEM;
-          if (Math.abs(el.scrollTop - target) > 0.5) {
+          if (moved || Math.abs(el.scrollTop - target) > 0.5) {
             lock = true;
             el.scrollTop = target;
             setTimeout(function () { lock = false; }, 120);
           }
-          if (value !== idx) {
-            value = idx;
+          var v = idx % count;
+          if (value !== v) {
+            value = v;
             markTouched();
           }
-          paintActive(idx);
+          paintActive(v);
         }
 
         el.addEventListener('scroll', function () {
@@ -938,6 +948,8 @@
           setTimeout(function () { lock = false; snap(); }, 160);
         });
 
+        // 初始落在中间那份
+        el.scrollTop = (count + value) * ITEM;
         paintActive(value);
 
         return {
@@ -945,19 +957,15 @@
           get: function () { return value; },
           set: function (v) {
             value = v;
-            el.scrollTop = v * ITEM;
+            el.scrollTop = (count + v) * ITEM;
             paintActive(v);
           }
         };
       }
 
-      // 初始位置与高亮
-
       function makeWheel(box, h, m) {
         var cols = box.getElementsByClassName('wcols')[0];
-        var hc = makeCol(cols, 24, h);
-        var mc = makeCol(cols, 60, m);
-        return { h: hc, m: mc, box: box };
+        return { h: makeCol(cols, 24, h), m: makeCol(cols, 60, m), box: box };
       }
 
       var wheelTouched = { start: false, end: false };
@@ -994,7 +1002,24 @@
       $('thMinus').onclick = function () { setTh(toInt($('th').value) - 1); };
       $('thPlus').onclick = function () { setTh(toInt($('th').value) + 1); };
 
-      /* ---------------- 按钮 ---------------- */
+      /* ---------------- 开关 ---------------- */
+      $('swCharge').onclick = function () {
+        var on = !this.classList.contains('on');
+        var self = this;
+        lastToggleTs = Date.now();
+        self.classList.toggle('on', on);
+        post({ api: 'set_manual_charge', flag: on }, function (r) {
+          if (r && r.status === 0) {
+            toast(on ? '已手动开始充电' : '已手动停止充电');
+          } else {
+            self.classList.toggle('on', !on);
+            toast('操作失败');
+          }
+          lastToggleTs = Date.now();
+          pollBat(); pollConf();
+        });
+      };
+
       $('swAcc').onclick = function () {
         var on = !this.classList.contains('on');
         var self = this;
