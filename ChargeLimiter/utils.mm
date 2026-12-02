@@ -7,6 +7,20 @@ extern "C" {
 CFTypeRef MGCopyAnswer(CFStringRef str);
 }
 
+/* posix_spawn_file_actions_addchdir_np 在 iOS SDK 里被标记为 unavailable,
+ * 但运行库里有该符号, 用 dlsym 调用即可 */
+typedef int (*CL_addchdir_func)(posix_spawn_file_actions_t*, const char*);
+static int CL_posix_spawn_file_actions_addchdir_np(posix_spawn_file_actions_t* fa, const char* path) {
+    static CL_addchdir_func func = NULL;
+    if (func == NULL) {
+        func = (CL_addchdir_func)dlsym(RTLD_DEFAULT, "posix_spawn_file_actions_addchdir_np");
+    }
+    if (func == NULL) {
+        return -1;
+    }
+    return func(fa, path);
+}
+
 int platformize_me() {
     int ret = 0;
     #define FLAG_PLATFORMIZE (1 << 1)
@@ -122,7 +136,7 @@ int spawn(NSArray* args, NSString** stdOut, NSString** stdErr, pid_t* pidPtr, in
     if (param != nil) {
         if (param[@"cwd"] != nil) {
             NSString* path = param[@"cwd"];
-            posix_spawn_file_actions_addchdir_np(&action, path.UTF8String);
+            CL_posix_spawn_file_actions_addchdir_np(&action, path.UTF8String);
         }
         if (param[@"close"] != nil) {
             NSArray* closes_fds = param[@"close"];
