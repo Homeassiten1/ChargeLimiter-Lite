@@ -419,12 +419,6 @@
       opacity: .55;
     }
 
-    .th-hint {
-      font-size: 12px;
-      color: var(--dim);
-      margin-top: 4px;
-    }
-
     .range-wrap {
       padding: 10px 0 2px;
     }
@@ -480,37 +474,17 @@
       min-height: 18px;
     }
 
-    /* 峰值性能 */
-    .v-strong {
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--txt);
-      white-space: nowrap;
+    /* 充电协议 */
+    .pd-list {
+      margin-top: 6px;
     }
 
-    .ppm-seg {
-      display: flex;
-      gap: 2px;
-      background: var(--card2);
-      border-radius: 11px;
-      padding: 3px;
-      margin-top: 2px;
-    }
-
-    .ppm-seg i {
-      flex: 1;
-      text-align: center;
-      font-style: normal;
-      font-size: 13px;
-      line-height: 1;
-      padding: 9px 0;
-      border-radius: 9px;
+    .pd-list div {
+      font: 13px/1.85 ui-monospace, Menlo, monospace;
       color: var(--dim);
-      transition: background .15s, color .15s;
     }
 
-    .ppm-seg i.on {
-      background: var(--card);
+    .pd-list div.on {
       color: var(--txt);
       font-weight: 600;
     }
@@ -609,7 +583,7 @@
 
     <div class="wheels">
       <div class="wgroup">
-        <div class="wcap">开始 · 允许充满</div>
+        <div class="wcap">开始 · 交给系统优化充电</div>
         <div class="wh" id="wStart">
           <div class="wband"></div>
           <div class="wcols"></div>
@@ -634,11 +608,10 @@
         <i id="thMinus">−</i><span class="th-val" id="thLabel">80%</span><i id="thPlus">+</i>
       </div>
     </div>
-    <div class="th-hint" id="thHint">其余时间充到该值停充，掉到 75% 才恢复充电</div>
 
     <div class="range-wrap">
       <input type="range" id="th" min="50" max="100" step="1" value="80" />
-      <div class="range-label"><span>50%</span><span>1% 步进</span><span>100%</span></div>
+      <div class="range-label"><span>50%</span><span></span><span>100%</span></div>
     </div>
 
     <button class="save" id="btnSave">保存设置</button>
@@ -646,25 +619,27 @@
 
   <div class="now" id="now"></div>
 
-  <div class="sect-title">峰值性能</div>
+  <div class="sect-title">充电协议</div>
 
-  <div class="card" style="padding:4px 16px 14px;">
-    <div class="row" style="padding-bottom:6px;">
+  <div class="card" style="padding:2px 16px 12px;">
+    <div class="row" style="padding:12px 0;">
       <div>
-        <div class="t">当前状态</div>
-        <div class="d">低温或电量不足时的峰值性能</div>
+        <div class="t">最大充电握手功率</div>
       </div>
-      <div class="v-strong" id="ppmState">--</div>
+      <div class="v-strong" id="pdPower">--</div>
     </div>
 
-    <div class="ppm-seg" id="ppmSeg">
-      <i data-val="off" class="on">无</i>
-      <i data-val="nominal">正常</i>
-      <i data-val="light">轻度</i>
-      <i data-val="moderate">中度</i>
-      <i data-val="heavy">重度</i>
+    <div class="row" style="padding:12px 0;border-top:1px solid var(--line);">
+      <div>
+        <div class="t">当前使用的协议</div>
+      </div>
+      <div class="v-strong" id="pdCur">--</div>
     </div>
-    <div class="th-hint">模拟档位写入 com.apple.cltm 的 ppmSimulationMode</div>
+
+    <div style="padding:12px 0 0;border-top:1px solid var(--line);">
+      <div class="d">充电器可用充电档位</div>
+      <div class="pd-list" id="pdList"></div>
+    </div>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -819,7 +794,10 @@
           sub = '电池供电中';
         } else if (charging) {
           state = '充电中';
-          sub = '电量 ' + cap + '% · ' + (CONF.allow_window ? '允许充满时段' : '阈值 ' + (CONF.charge_above || 80) + '%');
+          sub = '电量 ' + cap + '% · ' + (CONF.allow_window ? '系统优化充电接管中' : '阈值 ' + (CONF.charge_above || 80) + '%');
+        } else if (CONF.allow_window) {
+          state = '系统接管中';
+          sub = '已交给系统优化充电 · 电量 ' + cap + '%';
         } else {
           state = '已停充';
           sub = '电源直供设备，电池不充电';
@@ -836,6 +814,50 @@
         $('health').textContent = health > 0 ? (health + '%') : '--';
         $('desc').textContent = descText(ad.Description);
         $('watts').textContent = (watts > 0 ? watts + ' W' : '--');
+
+        paintProtocol(ad);
+      }
+
+      /* ---------------- 充电协议 ---------------- */
+      function fmtA(mA) {
+        return (Math.round(mA / 10) / 100).toFixed(2);
+      }
+
+      function paintProtocol(ad) {
+        var w = parseFloat(ad.Watts);
+        $('pdPower').textContent = (w > 0 ? Math.round(w) + 'W' : '--');
+
+        var menu = ad.UsbHvcMenu;
+        var idx = parseInt(ad.UsbHvcHvcIndex, 10);
+        var list = $('pdList');
+        var html = '';
+
+        if (menu && menu.length) {
+          for (var i = 0; i < menu.length; i++) {
+            var it = menu[i];
+            var v = (Math.round((it.MaxVoltage || 0) / 10) / 100).toFixed(2);
+            var a = fmtA(it.MaxCurrent || 0);
+            var on = (i === idx) ? ' class="on"' : '';
+            html += '<div' + on + '>协议 ' + (i + 1) + ': ' + v + 'V ' + a + 'A</div>';
+          }
+          list.innerHTML = html;
+
+          if (idx >= 0 && idx < menu.length) {
+            var cur = menu[idx];
+            $('pdCur').textContent = '协议 ' + (idx + 1) + ': ' +
+              (Math.round((cur.MaxVoltage || 0) / 10) / 100).toFixed(2) + 'V ' +
+              fmtA(cur.MaxCurrent || 0) + 'A';
+          } else {
+            $('pdCur').textContent = '--';
+          }
+        } else if (ad.AdapterVoltage && ad.Current) {
+          list.innerHTML = '';
+          $('pdCur').textContent = (Math.round(ad.AdapterVoltage / 10) / 100).toFixed(2) + 'V ' +
+            fmtA(ad.Current) + 'A';
+        } else {
+          list.innerHTML = '<div>--</div>';
+          $('pdCur').textContent = '--';
+        }
       }
 
       /* ---------------- 配置 ---------------- */
@@ -845,9 +867,6 @@
         CONF = c;
 
         $('ver').textContent = 'v' + (c.ver || '1.6.1');
-
-        $('ppmState').textContent = PPM_TEXT[c.ppm_state] || '--';
-        if (c.ppm_simulate_mode) markPPM(c.ppm_simulate_mode);
 
         $('swAcc').classList.toggle('on', !!c.acc_charge);
         var schedOn = (c.sched_enable === undefined) ? true : !!c.sched_enable;
@@ -990,8 +1009,6 @@
 
       function paintTh(v) {
         $('thLabel').textContent = v + '%';
-        var below = Math.max(5, v - 5);
-        $('thHint').textContent = '其余时间充到该值停充，掉到 ' + below + '% 才恢复充电';
       }
 
       function setTh(v) {
@@ -1083,38 +1100,6 @@
         }
       };
 
-      /* ---------------- 峰值性能 ---------------- */
-      var PPM_TEXT = {
-        enable: '性能管理已开启',
-        disable: '正常',
-        user_disable: '已手动关闭',
-        unknown: '未知',
-        off: '--'
-      };
-
-      function markPPM(val) {
-        var seg = $('ppmSeg');
-        var items = seg.getElementsByTagName('i');
-        for (var i = 0; i < items.length; i++) {
-          items[i].classList.toggle('on', items[i].getAttribute('data-val') === val);
-        }
-      }
-
-      (function bindPPM() {
-        var seg = $('ppmSeg');
-        var items = seg.getElementsByTagName('i');
-        for (var i = 0; i < items.length; i++) {
-          items[i].onclick = function () {
-            var val = this.getAttribute('data-val');
-            markPPM(val);
-            post({ api: 'set_conf', key: 'ppm_simulate_mode', val: val }, function (r) {
-              if (!r || r.status !== 0) { toast('设置失败'); return; }
-              toast('峰值性能：' + this.innerText);
-              pollConf();
-            }.bind(this));
-          };
-        }
-      })();
       /* ---------------- 轮询 ---------------- */
       function pollBat() { post({ api: 'get_bat_info' }, paintBat); }
       function pollConf() { post({ api: 'get_conf' }, paintConf); }

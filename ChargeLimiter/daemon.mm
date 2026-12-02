@@ -145,7 +145,7 @@ static NSDictionary* getBatSlimInfo(NSDictionary* info) {
     if (info[@"AdapterDetails"] != nil) {
         NSDictionary* adaptor_info = info[@"AdapterDetails"];
         NSMutableDictionary* filtered_adaptor_info = [NSMutableDictionary dictionary];
-        keep = @[@"Current", @"Description", @"IsWireless", @"Manufacturer", @"Name", @"Voltage", @"Watts"];
+        keep = @[@"Current", @"Description", @"IsWireless", @"Manufacturer", @"Name", @"Voltage", @"Watts", @"AdapterVoltage", @"UsbHvcMenu", @"UsbHvcHvcIndex"];
         for (NSString* key in adaptor_info) {
             if ([keep containsObject:key]) {
                 filtered_adaptor_info[key] = adaptor_info[key];
@@ -515,6 +515,7 @@ static void onBatteryEventEnd() {
 static int g_manual_state = -1; // -1:无手动 0:手动停充 1:手动充电
 static time_t g_manual_expire = 0;
 static BOOL g_allow_window = NO;
+static BOOL g_handover = NO; // 时段让权: 窗口内把控制权交给系统"优化电池充电"
 
 static int parseHHMM(NSString* str) {
     if (![str isKindOfClass:NSString.class]) {
@@ -534,7 +535,7 @@ static int parseHHMM(NSString* str) {
     return h * 60 + m;
 }
 
-// 是否处于"允许充满"时段, 支持跨零点; 起止时间相同视为全天允许
+// 是否处于"时段让权"窗口: 窗口内交给系统"优化电池充电", 支持跨零点; 起止相同视为全天让权
 static BOOL isInAllowWindow() {
     NSNumber* sched = getlocalKV(@"sched_enable");
     if (!sched.boolValue) {
@@ -610,10 +611,27 @@ static void onBatteryEvent(io_service_t serv) {
         }
         g_allow_window = isInAllowWindow();
         BOOL manual = (g_manual_state >= 0 && time(0) < g_manual_expire);
-        // 允许充满时段: 视作"充满为止", 且等同于插电即充
-        NSNumber* eff_above = g_allow_window ? @100 : charge_above;
-        NSNumber* eff_below = g_allow_window ? @95 : charge_below;
-        int eff_mode = g_allow_window ? CL_MODE_PLUG : mode;
+        NSNumber* eff_above = charge_above;
+        NSNumber* eff_below = charge_below;
+        int eff_mode = mode;
+
+        // 时段让权: 窗口内彻底放手, 交给系统"优化电池充电"(80% 停住 -> 早上补满)
+        // 只在进入窗口时 reset 一次, 之后不再写任何充电状态; 否则会覆盖系统的充电 inhibit
+        if (g_allow_window && !manual) {
+            if (!g_handover) {
+                g_handover = YES;
+                NSFileLog(@"enter handover window, release control to system OBC");
+                resetBatteryStatus();
+            }
+            if (is_adaptor_new_disconnected) {
+                performAcccharge(NO);
+            }
+            onBatteryEventEnd();
+            return;
+        } else if (g_handover) {
+            g_handover = NO;
+            NSFileLog(@"leave handover window, take control back");
+        }
         // 优先级: 电量极低 > 停充(电量>温度) > 充电(电量>温度) > 插电
         do {
             if (manual) { // 手动操作优先, 30分钟内不参与自动控制
@@ -725,8 +743,8 @@ static void initConf(BOOL reset) {
         @"charge_below": @75,
         @"charge_above": @80,
         @"sched_enable": @YES, // 是否启用时段控制
-        @"allow_start": @"22:00", // 允许充满时段开始
-        @"allow_end": @"06:00", // 允许充满时段结束(其余时间为健康控制时段)
+        @"allow_start": @"22:00", // 让权窗口开始(交给系统优化充电)
+        @"allow_end": @"06:00", // 让权窗口结束(窗口外由本 daemon 按阈值控制)
         @"enable_temp": @NO,
         @"temp_mode": @0,
         @"charge_temp_above": @35,
@@ -775,7 +793,7 @@ static void initConf(BOOL reset) {
         NSMutableDictionary* def_mdic = def_dic.mutableCopy;
         [def_mdic addEntriesFromDictionary:@{
             @"enable": @YES,
-            @"disable_smart_charge": @YES, // Disable "Optimized Battery Charging" within Settings app
+            @"disable_smart_charge": @NO, // 保留系统"优化电池充电", 时段让权要用它
             @"mode": @"charge_on_plug",
             @"update_freq": @1,
             @"lang": @"en",
@@ -786,6 +804,10 @@ static void initConf(BOOL reset) {
             if (val == nil) {
                 setlocalKV(key, def_mdic[key]);
             }
+        }
+        // 迁移: 时段让权依赖系统"优化电池充电", 旧的 disable_smart_charge=YES 要纠正
+        if (getlocalKV(@"sched_enable").boolValue && getlocalKV(@"disable_smart_charge").boolValue) {
+            setlocalKV(@"disable_smart_charge", @NO);
         }
     }
     NSNumber* enable = getlocalKV(@"enable");
@@ -866,7 +888,6 @@ NSDictionary* handleReq(NSDictionary* nsreq) {
             kv[@"sys_boot"] = @(get_sys_boottime());
             kv[@"thermal_simulate_mode"] = getThermalSimulationMode();
             kv[@"ppm_simulate_mode"] = getPPMSimulationMode();
-            kv[@"ppm_state"] = getPerfManState();
             kv[@"use_smart"] = @(g_use_smart);
             kv[@"allow_window"] = @(isInAllowWindow());
             kv[@"manual_state"] = @(g_manual_state);
@@ -901,6 +922,8 @@ NSDictionary* handleReq(NSDictionary* nsreq) {
                     if (isSmartChargeEnable()) {
                         setSmartChargeEnable(NO);
                     }
+                } else if (!isSmartChargeEnable()) { // 时段让权要保证系统优化充电是开的
+                    setSmartChargeEnable(YES);
                 }
             }
         } else if ([key isEqualToString:@"action"]) {
