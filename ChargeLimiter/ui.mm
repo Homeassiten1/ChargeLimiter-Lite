@@ -138,34 +138,7 @@ static AppDelegate* _app = nil;
             NSURL* url = [NSURL URLWithString:initUrl];
             NSURLRequest* req = [NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringCacheData timeoutInterval:3.0];
             [webview loadRequest:req];
-            BKSHIDEventRegisterEventCallback([](void* target, void* refcon, IOHIDServiceRef service, IOHIDEventRef event) {
-                @autoreleasepool {
-                    IOHIDEventType type = IOHIDEventGetType(event);
-                    if (type != kIOHIDEventTypeDigitizer) {
-                        return;
-                    }
-                    CFArrayRef ref = IOHIDEventGetChildren(event);
-                    if (!ref || CFArrayGetCount(ref) == 0) {
-                        return;
-                    }
-                    IOHIDEventRef event2 = (IOHIDEventRef)CFArrayGetValueAtIndex(ref, 0);
-                    int x = IOHIDEventGetIntegerValue(event2, kIOHIDEventFieldDigitizerX);
-                    int y = IOHIDEventGetIntegerValue(event2, kIOHIDEventFieldDigitizerY);
-                    int mask = IOHIDEventGetIntegerValue(event2, kIOHIDEventFieldDigitizerEventMask);
-                    if ((mask & kIOHIDDigitizerEventPosition) != 0) { // touch_move
-                        dispatch_async(dispatch_get_main_queue(), ^{
-                            int f_x = MAX(x - FLOAT_WIDTH/2, 0);
-                            int f_y = MAX(y - FLOAT_HEIGHT/2, 50); // 防止刘海屏上拉残缺
-                            f_x = MIN(f_x, scrSize.width - FLOAT_WIDTH);
-                            f_y = MIN(f_y, scrSize.height - FLOAT_HEIGHT);
-                            CGRect rt = _app.webview.frame;
-                            [_app.webview setFrame:CGRectMake(f_x, f_y, rt.size.width, rt.size.height)];
-                        });
-                    } else {
-                        [UIApplication.sharedApplication _enqueueHIDEvent:event];
-                    }
-                }
-            });
+            // Lite 版不提供悬浮窗入口, 这里不再注册全局 HID 触摸回调(原本用于拖动悬浮窗)
             
             static UIDeviceOrientation cur_orient = UIDevice.currentDevice.orientation;
             static FBSOrientationObserver* orientObserver = [objc_getClass("FBSOrientationObserver") new];
