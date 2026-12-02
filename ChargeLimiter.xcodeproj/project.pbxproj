@@ -873,7 +873,7 @@
 					/opt/theos/vendor/include,
 					/opt/include,
 				);
-				INFOPLIST_FILE = "";
+				INFOPLIST_FILE = ChargeLimiter/daemon-info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -916,7 +916,7 @@
 					/opt/theos/vendor/include,
 					/opt/include,
 				);
-				INFOPLIST_FILE = "";
+				INFOPLIST_FILE = ChargeLimiter/daemon-info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -959,7 +959,7 @@
 					/opt/theos/vendor/include,
 					/opt/include,
 				);
-				INFOPLIST_FILE = "";
+				INFOPLIST_FILE = ChargeLimiter/daemon-info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1004,7 +1004,7 @@
 					/opt/theos/vendor/include,
 					/opt/include,
 				);
-				INFOPLIST_FILE = "";
+				INFOPLIST_FILE = ChargeLimiter/daemon-info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
