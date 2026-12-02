@@ -1,4 +1,7 @@
 #include <sqlite3.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <errno.h>
 #import <Foundation/Foundation.h>
 #import <GCDWebServers/GCDWebServers.h>
 #import <UserNotifications/UserNotifications.h>
@@ -808,6 +811,45 @@ static void showFloatwnd(BOOL flag) {
     }
 }
 
+static NSString* tailLog(const char* path, int want) {
+    if (path == NULL || want <= 0) return @"";
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) {
+        return [NSString stringWithFormat:@"(无法打开日志文件 %s, errno=%d)", path, errno];
+    }
+    off_t end = lseek(fd, 0, SEEK_END);
+    if (end <= 0) {
+        close(fd);
+        return @"";
+    }
+    off_t maxRead = 128 * 1024;
+    off_t start = end > maxRead ? end - maxRead : 0;
+    lseek(fd, start, SEEK_SET);
+    NSMutableData* buf = [NSMutableData dataWithLength:(NSUInteger)(end - start)];
+    ssize_t got = read(fd, buf.mutableBytes, buf.length);
+    close(fd);
+    if (got <= 0) return @"";
+    buf.length = (NSUInteger)got;
+
+    NSString* text = [[NSString alloc] initWithData:buf encoding:NSUTF8StringEncoding];
+    if (text == nil) {
+        text = [[NSString alloc] initWithData:buf encoding:NSISOLatin1StringEncoding];
+    }
+    if (text == nil) return @"";
+    // 丢弃可能被截断的首行
+    NSMutableArray<NSString*>* lines = [[text componentsSeparatedByString:@"\n"] mutableCopy];
+    if (start > 0 && lines.count > 0) {
+        [lines removeObjectAtIndex:0];
+    }
+    while (lines.count > 0 && [lines.lastObject length] == 0) {
+        [lines removeLastObject];
+    }
+    if ((int)lines.count > want) {
+        lines = [[lines subarrayWithRange:NSMakeRange(lines.count - want, want)] mutableCopy];
+    }
+    return [lines componentsJoinedByString:@"\n"];
+}
+
 NSDictionary* handleReq(NSDictionary* nsreq) {
     NSString* api = nsreq[@"api"];
     if ([api isEqualToString:@"get_conf"]) {
@@ -914,6 +956,15 @@ NSDictionary* handleReq(NSDictionary* nsreq) {
         return @{
             @"status": @0,
             @"data": data,
+        };
+    } else if ([api isEqualToString:@"get_log"]) {
+        NSNumber* nObj = nsreq[@"n"];
+        int want = nObj == nil ? 200 : nObj.intValue;
+        if (want <= 0) want = 200;
+        if (want > 500) want = 500;
+        return @{
+            @"status": @0,
+            @"data": tailLog(LOG_PATH, want),
         };
     } else if ([api isEqualToString:@"set_charge_status"]) {
         NSNumber* flag = nsreq[@"flag"];

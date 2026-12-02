@@ -27,6 +27,8 @@ static BOOL isDarkMode() {
 
 @implementation AppDelegate {
     NSString* initUrl;
+    BOOL _statusDark;   // 状态栏文字为白色(=深色底)
+    BOOL _themeDark;    // 当前页面主题
 }
 static UIView* _mainWnd = nil;
 static AppDelegate* _app = nil;
@@ -122,7 +124,13 @@ static AppDelegate* _app = nil;
             
             UIWebView* webview = [[UIWebView alloc] initWithFrame:CGRectMake(0, 0, scrSize.width, scrSize.height)];
             webview.delegate = self;
+            webview.opaque = NO;
+            webview.backgroundColor = [UIColor blackColor];
             self.webview = webview;
+            _statusDark = YES; // 默认深色主题, 状态栏文字用白色
+            _themeDark = YES;
+            _mainWnd.backgroundColor = [UIColor blackColor];
+            self.view.backgroundColor = [UIColor blackColor];
             initUrl = [NSString stringWithFormat:@"http://127.0.0.1:%d", GSERV_PORT];
             NSURL* url = [NSURL URLWithString:initUrl];
             NSURLRequest* req = [NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringCacheData timeoutInterval:3.0];
@@ -262,7 +270,33 @@ static AppDelegate* _app = nil;
         [UIApplication.sharedApplication openURL:[NSURL URLWithString:initUrl]];
         return NO;
     }
+    if ([url hasPrefix:@"cltheme://"]) { // 前端通知主题变化: 同步状态栏文字与窗口底色
+        BOOL dark = [url hasSuffix:@"dark"];
+        _statusDark = dark;
+        _themeDark = dark;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            UIColor* bg = dark ? [UIColor blackColor] : [UIColor colorWithRed:0.949 green:0.949 blue:0.969 alpha:1.0];
+            _mainWnd.backgroundColor = bg;
+            self.view.backgroundColor = bg;
+            _app.webview.backgroundColor = bg;
+            if (@available(iOS 13.0, *)) {
+                [self setNeedsStatusBarAppearanceUpdate];
+            }
+        });
+        return NO;
+    }
     return YES;
+}
+
+- (UIStatusBarStyle)preferredStatusBarStyle {
+    if (@available(iOS 13.0, *)) {
+        return _statusDark ? UIStatusBarStyleLightContent : UIStatusBarStyleDarkContent;
+    }
+    return _statusDark ? UIStatusBarStyleLightContent : UIStatusBarStyleDefault;
+}
+
+- (BOOL)prefersStatusBarHidden {
+    return NO;
 }
 @end
 

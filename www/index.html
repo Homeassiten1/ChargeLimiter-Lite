@@ -1,15 +1,16 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 
 <head>
   <meta charset="utf-8" />
   <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <link rel="shortcut icon" href="favicon.ico" />
   <title>ChargeLimiter</title>
   <style>
-    :root {
+    :root,
+    html[data-theme="dark"] {
       --bg: #000;
       --card: #1c1c1e;
       --card2: #2c2c2e;
@@ -20,6 +21,29 @@
       --orange: #ff9f0a;
       --red: #ff453a;
       --blue: #0a84ff;
+      --track: #2c2c2e;
+      --band: rgba(255, 255, 255, .09);
+      --toastbg: rgba(58, 58, 60, .96);
+      --toastfg: #fff;
+      --seg: rgba(118, 118, 128, .24);
+    }
+
+    html[data-theme="light"] {
+      --bg: #f2f2f7;
+      --card: #fff;
+      --card2: #ececf0;
+      --line: #d9d9de;
+      --txt: #000;
+      --dim: #8a8a8e;
+      --green: #34c759;
+      --orange: #ff9500;
+      --red: #ff3b30;
+      --blue: #007aff;
+      --track: #e3e3e8;
+      --band: rgba(0, 0, 0, .07);
+      --toastbg: rgba(40, 40, 42, .92);
+      --toastfg: #fff;
+      --seg: rgba(118, 118, 128, .16);
     }
 
     * {
@@ -28,12 +52,17 @@
       -webkit-user-select: none;
     }
 
+    html,
+    body {
+      background: var(--bg);
+    }
+
     body {
       margin: 0;
       padding: 14px 14px 36px;
-      background: var(--bg);
       color: var(--txt);
       font: 15px/1.45 -apple-system, "PingFang SC", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      -webkit-text-size-adjust: 100%;
     }
 
     .top {
@@ -76,8 +105,8 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: conic-gradient(#30d158 0deg, #30d158 0deg, #2c2c2e 0deg, #2c2c2e 360deg);
       position: relative;
+      background: conic-gradient(var(--green) 0deg, var(--green) 0deg, var(--track) 0deg, var(--track) 360deg);
     }
 
     .ring::after {
@@ -182,6 +211,7 @@
       justify-content: space-between;
       padding: 13px 0;
       border-top: 1px solid var(--line);
+      gap: 12px;
     }
 
     .row:first-child {
@@ -217,6 +247,7 @@
       height: 27px;
       border-radius: 50%;
       background: #fff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
       transition: transform .18s;
     }
 
@@ -235,39 +266,154 @@
       letter-spacing: .5px;
     }
 
-    .time-row {
+    /* 主题分段控件 */
+    .seg {
+      display: flex;
+      background: var(--seg);
+      border-radius: 10px;
+      padding: 2px;
+      flex: 0 0 auto;
+    }
+
+    .seg > i {
+      font-style: normal;
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      color: var(--txt);
+      opacity: .65;
+    }
+
+    .seg > i.on {
+      background: var(--card);
+      opacity: 1;
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .18);
+    }
+
+    /* 时间滚轮 */
+    .wheels {
+      display: flex;
+      gap: 10px;
+      padding: 6px 0 4px;
+    }
+
+    .wh {
+      position: relative;
+      height: 132px;
+      border-radius: 12px;
+      background: var(--card2);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .wgroup {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .wcap {
+      font-size: 11px;
+      color: var(--dim);
+      text-align: center;
+      margin-bottom: 5px;
+    }
+
+    .wband {
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      top: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: var(--band);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .wcols {
+      display: flex;
+      height: 100%;
+      position: relative;
+      z-index: 3;
+    }
+
+    .wcol {
+      flex: 1;
+      height: 100%;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      text-align: center;
+      min-width: 0;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 20%, #000 80%, transparent 100%);
+    }
+
+    .wcol::-webkit-scrollbar {
+      width: 0;
+      height: 0;
+      display: none;
+    }
+
+    .witem {
+      height: 44px;
+      line-height: 44px;
+      font-size: 22px;
+      color: var(--dim);
+      font-variant-numeric: tabular-nums;
+      opacity: .55;
+    }
+
+    .witem.act {
+      color: var(--txt);
+      opacity: 1;
+      font-weight: 600;
+    }
+
+    .wpad {
+      height: 44px;
+    }
+
+    .th-line {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-top: 10px;
+    }
+
+    .th-val {
+      font-size: 20px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      min-width: 56px;
+      text-align: center;
+    }
+
+    .stepper {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 12px 0;
-      border-top: 1px solid var(--line);
-    }
-
-    .time-row .label {
-      flex: 1;
-      font-size: 15px;
-    }
-
-    select {
-      -webkit-appearance: none;
-      appearance: none;
       background: var(--card2);
-      color: var(--txt);
-      border: 0;
       border-radius: 9px;
-      padding: 9px 10px;
-      font-size: 16px;
-      font-family: inherit;
-      text-align: center;
-      min-width: 62px;
+      overflow: hidden;
     }
 
-    .colon {
+    .stepper i {
+      font-style: normal;
+      font-size: 18px;
+      padding: 5px 12px;
+      color: var(--txt);
+    }
+
+    .stepper i:active {
+      opacity: .55;
+    }
+
+    .th-hint {
+      font-size: 12px;
       color: var(--dim);
     }
 
     .range-wrap {
-      padding: 6px 0 2px;
+      padding: 10px 0 2px;
     }
 
     input[type=range] {
@@ -285,6 +431,7 @@
       height: 28px;
       border-radius: 50%;
       background: #fff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
     }
 
     .range-label {
@@ -320,13 +467,69 @@
       min-height: 18px;
     }
 
+    /* 调试日志 */
+    .chev {
+      color: var(--dim);
+      font-size: 18px;
+      transition: transform .18s;
+    }
+
+    .chev.open {
+      transform: rotate(90deg);
+    }
+
+    .logbox {
+      display: none;
+      padding-bottom: 12px;
+    }
+
+    .logbox.open {
+      display: block;
+    }
+
+    .log-actions {
+      display: flex;
+      gap: 8px;
+      margin: 4px 0 8px;
+    }
+
+    .log-actions button {
+      flex: 1;
+      border: 0;
+      border-radius: 10px;
+      padding: 9px;
+      font-size: 13px;
+      font-family: inherit;
+      color: var(--txt);
+      background: var(--card2);
+    }
+
+    .log-actions button:active {
+      opacity: .7;
+    }
+
+    pre.log {
+      margin: 0;
+      max-height: 320px;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--card2);
+      color: var(--txt);
+      border-radius: 10px;
+      padding: 10px;
+      font: 11px/1.5 ui-monospace, Menlo, monospace;
+      white-space: pre-wrap;
+      word-break: break-all;
+      -webkit-user-select: text;
+    }
+
     .toast {
       position: fixed;
       left: 50%;
       bottom: 28px;
       transform: translateX(-50%);
-      background: rgba(60, 60, 67, .95);
-      color: #fff;
+      background: var(--toastbg);
+      color: var(--toastfg);
       font-size: 14px;
       padding: 10px 18px;
       border-radius: 20px;
@@ -334,19 +537,11 @@
       transition: opacity .2s;
       pointer-events: none;
       white-space: nowrap;
+      z-index: 99;
     }
 
     .toast.show {
       opacity: 1;
-    }
-
-    body.light {
-      --bg: #f2f2f7;
-      --card: #fff;
-      --card2: #e9e9ed;
-      --line: #d8d8dc;
-      --txt: #000;
-      --dim: #8a8a8e;
     }
   </style>
 </head>
@@ -380,11 +575,6 @@
     </div>
   </div>
 
-  <div class="btns">
-    <button class="btn primary" id="btnCharge">开始充电</button>
-    <button class="btn danger" id="btnStop">停止充电</button>
-  </div>
-
   <div class="card" style="padding:2px 16px;">
     <div class="row">
       <div>
@@ -392,6 +582,17 @@
         <div class="d">关闭飞行模式 / WiFi / 蓝牙，降低屏幕亮度</div>
       </div>
       <div class="switch" id="swAcc"></div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="t">外观</div>
+        <div class="d">自动跟随系统深色模式</div>
+      </div>
+      <div class="seg" id="segTheme">
+        <i data-mode="auto">自动</i>
+        <i data-mode="light">浅色</i>
+        <i data-mode="dark">深色</i>
+      </div>
     </div>
   </div>
 
@@ -406,21 +607,34 @@
       <div class="switch on" id="swSched"></div>
     </div>
 
-    <div class="time-row">
-      <div class="label">允许充满</div>
-      <select id="sh"></select><span class="colon">:</span><select id="sm"></select>
-      <span class="colon">→</span>
-      <select id="eh"></select><span class="colon">:</span><select id="em"></select>
+    <div class="wheels">
+      <div class="wgroup">
+        <div class="wcap">开始 · 允许充满</div>
+        <div class="wh" id="wStart">
+          <div class="wband"></div>
+          <div class="wcols"></div>
+        </div>
+      </div>
+      <div class="wgroup">
+        <div class="wcap">结束 · 恢复阈值控制</div>
+        <div class="wh" id="wEnd">
+          <div class="wband"></div>
+          <div class="wcols"></div>
+        </div>
+      </div>
     </div>
 
-    <div class="time-row" style="padding-top:8px;">
-      <div class="label">停止充电阈值</div>
-      <div style="font-size:17px;font-weight:600;" id="thLabel">80%</div>
+    <div class="th-line">
+      <div class="t">停止充电 · 电量 ≥</div>
+      <div class="stepper">
+        <i id="thMinus">−</i><span class="th-val" id="thLabel">80%</span><i id="thPlus">+</i>
+      </div>
     </div>
+    <div class="th-hint" id="thHint">其余时间充到该值停充，掉到 75% 才恢复充电</div>
 
     <div class="range-wrap">
-      <input type="range" id="th" min="50" max="100" step="5" value="80" />
-      <div class="range-label"><span>50%</span><span>其余时间生效</span><span>100%</span></div>
+      <input type="range" id="th" min="50" max="100" step="1" value="80" />
+      <div class="range-label"><span>50%</span><span>1% 步进</span><span>100%</span></div>
     </div>
 
     <button class="save" id="btnSave">保存设置</button>
@@ -428,19 +642,108 @@
 
   <div class="now" id="now"></div>
 
+  <div class="sect-title">调试</div>
+
+  <div class="card" style="padding:2px 16px;">
+    <div class="row" id="rowLog">
+      <div>
+        <div class="t">调试日志</div>
+        <div class="d">daemon 最近 200 行运行日志</div>
+      </div>
+      <div class="chev" id="chevLog">›</div>
+    </div>
+    <div class="logbox" id="logBox">
+      <div class="log-actions">
+        <button id="btnLogRefresh">刷新</button>
+        <button id="btnLogCopy">复制全部</button>
+      </div>
+      <pre class="log" id="logText">展开后自动加载…</pre>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
     (function () {
       var $ = function (id) { return document.getElementById(id); };
+      var ITEM = 44; // 滚轮单项高度
+      var CONF = {};
+      var THEME_KEY = 'cl_theme_v1';
+      var sysDark = true;      // 由原生层告知的系统深色状态
+      var themeMode = 'auto';  // auto / light / dark
+      var lastNativeTheme = '';
 
-      // 供原生层调用, 避免 js 异常
+      function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+      /* ---------------- 主题 ---------------- */
+      function isDarkNow() {
+        return themeMode === 'dark' || (themeMode === 'auto' && sysDark);
+      }
+
+      function notifyNative(dark) {
+        var want = dark ? 'dark' : 'light';
+        if (lastNativeTheme === want) return;
+        lastNativeTheme = want;
+        try {
+          // 交给原生层: 状态栏文字颜色 + 窗口底色
+          document.location = 'cltheme://' + want;
+        } catch (e) { }
+      }
+
+      var nativeTimer = null, pendingDark = true;
+
+      // 页面加载完成后再回调原生, 避免打断首屏请求
+      function scheduleNative(dark) {
+        pendingDark = dark;
+        if (nativeTimer) return;
+        nativeTimer = setTimeout(function () {
+          nativeTimer = null;
+          notifyNative(pendingDark);
+        }, 150);
+      }
+
+      function applyTheme() {
+        var dark = isDarkNow();
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        document.body.classList.toggle('light', !dark);
+        scheduleNative(dark);
+        var btns = $('segTheme').childNodes;
+        for (var i = 0; i < btns.length; i++) {
+          var el = btns[i];
+          if (el.nodeType === 1) el.classList.toggle('on', el.getAttribute('data-mode') === themeMode);
+        }
+        // 环形进度用主题底色重绘
+        if (typeof lastDeg === 'number') setRing(lastDeg, lastColor);
+      }
+
+      function setThemeMode(mode) {
+        themeMode = mode;
+        try { localStorage.setItem(THEME_KEY, mode); } catch (e) { }
+        applyTheme();
+      }
+
+      // 原生层在页面加载后回调(系统深色变化时也会回调)
       window.app = {
         switch_dark: function (dark) {
-          document.body.classList.toggle('light', !dark);
+          sysDark = !!dark;
+          applyTheme();
         }
       };
 
+      try {
+        var saved = localStorage.getItem(THEME_KEY);
+        if (saved === 'light' || saved === 'dark' || saved === 'auto') themeMode = saved;
+      } catch (e) { }
+
+      $('segTheme').onclick = function (e) {
+        var el = e.target;
+        if (!el || el.nodeType !== 1) return;
+        var mode = el.getAttribute('data-mode');
+        if (!mode) return;
+        setThemeMode(mode);
+      };
+
+      /* ---------------- 通信 ---------------- */
       function post(obj, cb) {
         var xhr = new XMLHttpRequest();
         xhr.open('POST', '/', true);
@@ -463,30 +766,13 @@
         toast._t = setTimeout(function () { t.classList.remove('show'); }, 1400);
       }
 
-      var CONF = {};
+      /* ---------------- 电量 ---------------- */
+      var lastDeg = null, lastColor = null;
 
-      function pad(n) { return n < 10 ? '0' + n : '' + n; }
-
-      function fillSelect(sel, list) {
-        var html = '';
-        for (var i = 0; i < list.length; i++) {
-          html += '<option value="' + list[i] + '">' + list[i] + '</option>';
-        }
-        sel.innerHTML = html;
-      }
-
-      function initSelects() {
-        var hours = [], mins = [];
-        for (var h = 0; h < 24; h++) hours.push(pad(h));
-        for (var m = 0; m < 60; m += 5) mins.push(pad(m));
-        fillSelect($('sh'), hours); fillSelect($('eh'), hours);
-        fillSelect($('sm'), mins); fillSelect($('em'), mins);
-      }
-
-      function splitTime(v, def) {
-        if (typeof v !== 'string' || v.indexOf(':') < 0) v = def;
-        var p = v.split(':');
-        return [pad(parseInt(p[0], 10) || 0), pad(Math.floor((parseInt(p[1], 10) || 0) / 5) * 5)];
+      function setRing(deg, color) {
+        lastDeg = deg; lastColor = color;
+        $('ring').style.background = 'conic-gradient(' + color + ' 0deg, ' + color + ' ' + deg +
+          'deg, var(--track) ' + deg + 'deg, var(--track) 360deg)';
       }
 
       function descText(d) {
@@ -517,10 +803,9 @@
         var watts = parseFloat(ad.Watts);
         if (isNaN(watts) && ad.Voltage && ad.Current) watts = Math.round(ad.Voltage * ad.Current / 1000) / 1000;
 
-        var deg = cap * 3.6;
-        var color = cap >= 80 ? '#30d158' : (cap >= 30 ? '#ff9f0a' : '#ff453a');
+        var color = cap >= 80 ? getVar('--green') : (cap >= 30 ? getVar('--orange') : getVar('--red'));
         $('cap').textContent = cap + '%';
-        $('ring').style.background = 'conic-gradient(' + color + ' 0deg, ' + color + ' ' + deg + 'deg, #2c2c2e ' + deg + 'deg, #2c2c2e 360deg)';
+        setRing(cap * 3.6, color);
 
         var state, sub;
         if (!plugged) {
@@ -541,6 +826,11 @@
         $('watts').textContent = (watts > 0 ? watts + ' W' : '--');
       }
 
+      function getVar(name) {
+        return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#30d158';
+      }
+
+      /* ---------------- 配置 ---------------- */
       function paintConf(r) {
         if (!r || r.status !== 0 || !r.data) return;
         var c = r.data;
@@ -552,22 +842,28 @@
         var schedOn = (c.sched_enable === undefined) ? true : !!c.sched_enable;
         $('swSched').classList.toggle('on', schedOn);
 
-        var s = splitTime(c.allow_start, '22:00');
-        var e = splitTime(c.allow_end, '06:00');
-        $('sh').value = s[0]; $('sm').value = s[1];
-        $('eh').value = e[0]; $('em').value = e[1];
+        if (!wheelTouched.start) {
+          var s = splitTime(c.allow_start, '22:00');
+          wStart.h.set(toInt(s[0])); wStart.m.set(toInt(s[1]));
+        }
+        if (!wheelTouched.end) {
+          var e = splitTime(c.allow_end, '06:00');
+          wEnd.h.set(toInt(e[0])); wEnd.m.set(toInt(e[1]));
+        }
 
-        var th = parseInt(c.charge_above, 10) || 80;
-        $('th').value = th;
-        $('thLabel').textContent = th + '%';
+        if (!thTouched) {
+          var th = parseInt(c.charge_above, 10) || 80;
+          $('th').value = th;
+          paintTh(th);
+        }
 
         var text;
         if (!schedOn) {
-          text = '当前：全天按阈值 ' + th + '% 控制';
+          text = '当前：全天按阈值 ' + (parseInt(c.charge_above, 10) || 80) + '% 控制';
         } else if (c.allow_window) {
           text = '当前：允许充满时段（' + (c.allow_start || '22:00') + ' → ' + (c.allow_end || '06:00') + '）';
         } else {
-          text = '当前：健康控制时段，充到 ' + th + '% 停充';
+          text = '当前：健康控制时段，充到 ' + (parseInt(c.charge_above, 10) || 80) + '% 停充';
         }
         if (c.manual_state === 0 || c.manual_state === 1) {
           text += ' · 手动' + (c.manual_state === 1 ? '充电' : '停充') + '中';
@@ -575,28 +871,130 @@
         $('now').textContent = text;
       }
 
-      function pollBat() {
-        post({ api: 'get_bat_info' }, paintBat);
+      function toInt(v) { return parseInt(v, 10) || 0; }
+
+      function splitTime(v, def) {
+        if (typeof v !== 'string' || v.indexOf(':') < 0) v = def;
+        var p = v.split(':');
+        return [pad(toInt(p[0])), pad(toInt(p[1]))];
       }
 
-      function pollConf() {
-        post({ api: 'get_conf' }, paintConf);
+      /* ---------------- 滚轮 ---------------- */
+      function makeCol(container, count, init) {
+        var el = document.createElement('div');
+        el.className = 'wcol';
+        var html = '<div class="wpad"></div>';
+        for (var i = 0; i < count; i++) {
+          html += '<div class="witem" data-i="' + i + '">' + pad(i) + '</div>';
+        }
+        html += '<div class="wpad"></div>';
+        el.innerHTML = html;
+        container.appendChild(el);
+
+        var value = init || 0;
+        var lock = false;
+        var timer = null;
+
+        // 先落到初始位置, 服务端配置到达后由 set() 覆盖
+        el.scrollTop = value * ITEM;
+
+        function paintActive(idx) {
+          var items = el.getElementsByClassName('witem');
+          for (var i = 0; i < items.length; i++) {
+            items[i].className = 'witem' + (i === idx ? ' act' : '');
+          }
+        }
+
+        function snap() {
+          var idx = Math.round(el.scrollTop / ITEM);
+          if (idx < 0) idx = 0;
+          if (idx > count - 1) idx = count - 1;
+          var target = idx * ITEM;
+          if (Math.abs(el.scrollTop - target) > 0.5) {
+            lock = true;
+            el.scrollTop = target;
+            setTimeout(function () { lock = false; }, 120);
+          }
+          if (value !== idx) {
+            value = idx;
+            markTouched();
+          }
+          paintActive(idx);
+        }
+
+        el.addEventListener('scroll', function () {
+          if (lock) return;
+          clearTimeout(timer);
+          timer = setTimeout(snap, 110);
+        });
+
+        el.addEventListener('click', function (e) {
+          var t = e.target;
+          if (!t || !t.getAttribute) return;
+          var i = t.getAttribute('data-i');
+          if (i === null) return;
+          lock = true;
+          el.scrollTop = toInt(i) * ITEM;
+          setTimeout(function () { lock = false; snap(); }, 160);
+        });
+
+        paintActive(value);
+
+        return {
+          el: el,
+          get: function () { return value; },
+          set: function (v) {
+            value = v;
+            el.scrollTop = v * ITEM;
+            paintActive(v);
+          }
+        };
       }
 
-      $('btnCharge').onclick = function () {
-        post({ api: 'set_manual_charge', flag: true }, function (r) {
-          toast(r && r.status === 0 ? '已开始充电' : '操作失败');
-          pollBat(); pollConf();
-        });
+      // 初始位置与高亮
+
+      function makeWheel(box, h, m) {
+        var cols = box.getElementsByClassName('wcols')[0];
+        var hc = makeCol(cols, 24, h);
+        var mc = makeCol(cols, 60, m);
+        return { h: hc, m: mc, box: box };
+      }
+
+      var wheelTouched = { start: false, end: false };
+      var wStart = makeWheel($('wStart'), 22, 0);
+      var wEnd = makeWheel($('wEnd'), 6, 0);
+
+      function markTouched() {
+        wheelTouched.start = true;
+        wheelTouched.end = true;
+      }
+
+      /* ---------------- 阈值 ---------------- */
+      var thTouched = false;
+
+      function paintTh(v) {
+        $('thLabel').textContent = v + '%';
+        var below = Math.max(5, v - 5);
+        $('thHint').textContent = '其余时间充到该值停充，掉到 ' + below + '% 才恢复充电';
+      }
+
+      function setTh(v) {
+        if (v < 50) v = 50;
+        if (v > 100) v = 100;
+        thTouched = true;
+        $('th').value = v;
+        paintTh(v);
+      }
+
+      $('th').oninput = function () {
+        thTouched = true;
+        paintTh(toInt(this.value));
       };
 
-      $('btnStop').onclick = function () {
-        post({ api: 'set_manual_charge', flag: false }, function (r) {
-          toast(r && r.status === 0 ? '已停止充电' : '操作失败');
-          pollBat(); pollConf();
-        });
-      };
+      $('thMinus').onclick = function () { setTh(toInt($('th').value) - 1); };
+      $('thPlus').onclick = function () { setTh(toInt($('th').value) + 1); };
 
+      /* ---------------- 按钮 ---------------- */
       $('swAcc').onclick = function () {
         var on = !this.classList.contains('on');
         var self = this;
@@ -624,14 +1022,10 @@
         });
       };
 
-      $('th').oninput = function () {
-        $('thLabel').textContent = this.value + '%';
-      };
-
       $('btnSave').onclick = function () {
-        var start = $('sh').value + ':' + $('sm').value;
-        var end = $('eh').value + ':' + $('em').value;
-        var above = parseInt($('th').value, 10);
+        var start = pad(wStart.h.get()) + ':' + pad(wStart.m.get());
+        var end = pad(wEnd.h.get()) + ':' + pad(wEnd.m.get());
+        var above = toInt($('th').value);
         var below = Math.max(5, above - 5);
 
         var list = [
@@ -646,6 +1040,8 @@
             post(item, function (r) {
               if (!r || r.status !== 0) ok = false;
               if (--left === 0) {
+                wheelTouched.start = wheelTouched.end = false;
+                thTouched = false;
                 toast(ok ? '已保存' : '保存失败');
                 pollConf(); pollBat();
               }
@@ -654,11 +1050,57 @@
         }
       };
 
-      initSelects();
+      /* ---------------- 调试日志 ---------------- */
+      var logOpen = false;
+
+      function loadLog() {
+        $('logText').textContent = '加载中…';
+        post({ api: 'get_log', n: 200 }, function (r) {
+          if (!r || r.status !== 0) {
+            $('logText').textContent = '读取失败（daemon 未响应）';
+            return;
+          }
+          var t = r.data || '';
+          $('logText').textContent = t.length ? t : '(日志为空)';
+        });
+      }
+
+      $('rowLog').onclick = function () {
+        logOpen = !logOpen;
+        $('logBox').classList.toggle('open', logOpen);
+        $('chevLog').classList.toggle('open', logOpen);
+        if (logOpen) loadLog();
+      };
+
+      $('btnLogRefresh').onclick = function (e) {
+        e.stopPropagation();
+        loadLog();
+      };
+
+      $('btnLogCopy').onclick = function (e) {
+        e.stopPropagation();
+        var txt = $('logText').textContent || '';
+        if (typeof window.set_pb === 'function') {
+          try { window.set_pb(txt); toast('已复制到剪贴板'); return; } catch (err) { }
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () { toast('已复制到剪贴板'); },
+            function () { toast('复制失败'); });
+        } else {
+          toast('当前环境不支持复制');
+        }
+      };
+
+      /* ---------------- 轮询 ---------------- */
+      function pollBat() { post({ api: 'get_bat_info' }, paintBat); }
+      function pollConf() { post({ api: 'get_conf' }, paintConf); }
+
+      applyTheme();
       pollConf();
       pollBat();
       setInterval(pollBat, 1500);
       setInterval(pollConf, 5000);
+      setInterval(function () { if (logOpen) loadLog(); }, 10000);
     })();
   </script>
 </body>
