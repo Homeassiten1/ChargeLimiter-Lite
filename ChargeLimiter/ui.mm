@@ -32,6 +32,7 @@ static BOOL isDarkMode() {
 }
 static UIView* _mainWnd = nil;
 static AppDelegate* _app = nil;
+static UIView* _splashView = nil; // 启动图, 首屏加载完成后隐藏, 否则安全区会露出浅灰底
 - (void)scene:(UIScene*)scene willConnectToSession:(UISceneSession*)session options:(UISceneConnectionOptions*)connectionOptions API_AVAILABLE(ios(13.0)) {
     if (connectionOptions.URLContexts != nil) {
         [self scene:scene openURLContexts:connectionOptions.URLContexts];
@@ -121,6 +122,7 @@ static AppDelegate* _app = nil;
             imageview.image = image;
             imageview.contentMode = UIViewContentModeScaleAspectFill;
             [_mainWnd addSubview:imageview];
+            _splashView = imageview;
             
             UIWebView* webview = [[UIWebView alloc] initWithFrame:CGRectMake(0, 0, scrSize.width, scrSize.height)];
             webview.delegate = self;
@@ -238,6 +240,9 @@ static AppDelegate* _app = nil;
         }
     }
     [self speedUpWebView:webview];
+    if (g_wind_type == 0) {
+        _splashView.hidden = YES; // 页面已渲染, 撤掉启动图, 避免状态栏/底部安全区露出浅灰
+    }
     if (isDarkMode()) {
         [webview stringByEvaluatingJavaScriptFromString:@"window.app.switch_dark(true)"];
     } else {
@@ -279,6 +284,9 @@ static AppDelegate* _app = nil;
             _mainWnd.backgroundColor = bg;
             self.view.backgroundColor = bg;
             _app.webview.backgroundColor = bg;
+            if ([_app.webview respondsToSelector:@selector(scrollView)]) {
+                _app.webview.scrollView.backgroundColor = bg;
+            }
             if (@available(iOS 13.0, *)) {
                 [self setNeedsStatusBarAppearanceUpdate];
             }
