@@ -182,6 +182,14 @@
       line-height: 1.5;
     }
 
+    .amp {
+      font-size: 12px;
+      color: var(--dim);
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+      opacity: .85;
+    }
+
     .grid3 {
       display: flex;
       gap: 10px;
@@ -527,6 +535,7 @@
     <div class="batt-info">
       <div class="state" id="state">读取中…</div>
       <div class="sub" id="stateSub">等待服务响应</div>
+      <div class="amp" id="amp">实时电流：--</div>
     </div>
   </div>
 
@@ -584,7 +593,7 @@
         </div>
       </div>
       <div class="wgroup">
-        <div class="wcap">结束 · 恢复阈值控制</div>
+        <div class="wcap">结束 · 拔线后恢复阈值</div>
         <div class="wh" id="wEnd">
           <div class="wband"></div>
           <div class="wcols"></div>
@@ -787,6 +796,11 @@
         }
         $('state').textContent = state;
         $('stateSub').textContent = sub;
+
+        // 实时电流: 负=放电, 正=充电(iOS AppleSmartBattery 语义), 仅在页面可见时随轮询刷新
+        var amp = (typeof d.Amperage === 'number') ? d.Amperage
+          : ((typeof d.InstantAmperage === 'number') ? d.InstantAmperage : null);
+        $('amp').textContent = '实时电流：' + (amp === null ? '--' : amp + ' mA');
 
         // 手动点过之后 3 秒内不回写, 避免和轮询互相打脸
         if (Date.now() - lastToggleTs > 3000) {
@@ -1068,8 +1082,16 @@
       };
 
       /* ---------------- 轮询 ---------------- */
-      function pollBat() { post({ api: 'get_bat_info' }, paintBat); }
+      // 实时电流这类数据只在页面可见时读: 切到后台 iOS 会挂起 JS, 这里再兜一层
+      var pageActive = true;
+      function pollBat() { if (!pageActive) return; post({ api: 'get_bat_info' }, paintBat); }
       function pollConf() { post({ api: 'get_conf' }, paintConf); }
+      try {
+        document.addEventListener('visibilitychange', function () {
+          pageActive = !document.hidden;
+          if (pageActive) { pollBat(); pollConf(); }
+        });
+      } catch (e) { }
 
       applyTheme();
       pollConf();

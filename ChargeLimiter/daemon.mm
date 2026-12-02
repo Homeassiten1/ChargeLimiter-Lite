@@ -515,7 +515,8 @@ static void onBatteryEventEnd() {
 static int g_manual_state = -1; // -1:无手动 0:手动停充 1:手动充电
 static time_t g_manual_expire = 0;
 static BOOL g_allow_window = NO;
-static BOOL g_handover = NO; // 时段让权: 窗口内把控制权交给系统"优化电池充电"
+static BOOL g_handover = NO; // 让权锁存态: 交给系统"优化电池充电", 只有电源断开才归还
+static int g_power_off_count = 0; // 拔电去抖: 连续多次采样都无供电才算真的断开
 
 static int parseHHMM(NSString* str) {
     if (![str isKindOfClass:NSString.class]) {
@@ -555,6 +556,16 @@ static BOOL isInAllowWindow() {
         return now >= start && now < end;
     }
     return now >= start || now < end;
+}
+
+// 让权锁存: 持久化到配置, daemon 重启后仍记得自己在让权, 不会重复 reset 打断系统
+static BOOL isHandoverLatched() {
+    NSNumber* v = (NSNumber*) getlocalKV(@"handover_latch");
+    return v.boolValue;
+}
+
+static void setHandoverLatch(BOOL flag) {
+    setlocalKV(@"handover_latch", @(flag));
 }
 
 static float getTempAsC(NSString* key) {
@@ -615,22 +626,36 @@ static void onBatteryEvent(io_service_t serv) {
         NSNumber* eff_below = charge_below;
         int eff_mode = mode;
 
-        // 时段让权: 窗口内彻底放手, 交给系统"优化电池充电"(80% 停住 -> 早上补满)
-        // 只在进入窗口时 reset 一次, 之后不再写任何充电状态; 否则会覆盖系统的充电 inhibit
-        if (g_allow_window && !manual) {
-            if (!g_handover) {
-                g_handover = YES;
-                NSFileLog(@"enter handover window, release control to system OBC");
-                resetBatteryStatus();
+        // 让权锁存: 一旦交给系统"优化电池充电", 就不再按时间收回
+        // 只有电源真的断开才归还控制权, 所以跨过结束时间会继续让权;
+        // 拔电事件直接判定, 定时器轮询作为兜底(连续 2 次采样无供电)
+        if (is_adaptor_new_disconnected) {
+            g_power_off_count = 3;
+        } else if (!is_adaptor_connected) {
+            if (g_power_off_count < 3) {
+                g_power_off_count++;
             }
-            if (is_adaptor_new_disconnected) {
-                performAcccharge(NO);
-            }
+        } else {
+            g_power_off_count = 0;
+        }
+        BOOL power_lost = (g_power_off_count >= 2);
+
+        if (g_handover && power_lost && !manual) {
+            g_handover = NO;
+            setHandoverLatch(NO);
+            performAcccharge(NO); // 收尾: 恢复被"快速充电"改过的 WiFi/蓝牙/亮度/低电量模式
+            NSFileLog(@"power disconnected, hand control back to threshold");
+        }
+        // 进入让权要求当前确实有外部供电: 避免在拔电瞬间伪造 ExternalConnected
+        if (!g_handover && g_allow_window && !manual && is_adaptor_connected) {
+            g_handover = YES;
+            setHandoverLatch(YES);
+            NSFileLog(@"enter handover window, release control to system OBC");
+            resetBatteryStatus(); // 只在 0->1 时清一次, 之后不再写任何充电状态
+        }
+        if (g_handover && !manual) {
             onBatteryEventEnd();
             return;
-        } else if (g_handover) {
-            g_handover = NO;
-            NSFileLog(@"leave handover window, take control back");
         }
         // 优先级: 电量极低 > 停充(电量>温度) > 充电(电量>温度) > 插电
         do {
@@ -763,6 +788,7 @@ static void initConf(BOOL reset) {
         @"adv_limit_inflow_mode": @"moderate",
         @"adv_def_thermal_mode": @"off", // powercuff
         @"adv_thermal_mode_lock": @NO,
+        @"handover_latch": @NO, // 让权锁存态, 拔电才归还(见 isHandoverLatched)
         @"action": @"",
     };
     if (reset) {
@@ -814,6 +840,9 @@ static void initConf(BOOL reset) {
     }
     NSNumber* enable = getlocalKV(@"enable");
     g_enable = enable.boolValue;
+    // 重启后从配置恢复让权态: 已在让权就不重复 reset, 避免打断系统 OBC 的 inhibit
+    g_handover = isHandoverLatched();
+    g_power_off_count = 0;
 }
 
 static void showFloatwnd(BOOL flag) {
@@ -891,7 +920,7 @@ NSDictionary* handleReq(NSDictionary* nsreq) {
             kv[@"thermal_simulate_mode"] = getThermalSimulationMode();
             kv[@"ppm_simulate_mode"] = getPPMSimulationMode();
             kv[@"use_smart"] = @(g_use_smart);
-            kv[@"allow_window"] = @(isInAllowWindow());
+            kv[@"allow_window"] = @(g_handover || isInAllowWindow());
             kv[@"manual_state"] = @(g_manual_state);
             return @{
                 @"status": @0,
@@ -932,6 +961,13 @@ NSDictionary* handleReq(NSDictionary* nsreq) {
             if ([val isEqualToString:@"noti"]) {
                 [Service.inst initLocalPush];
             }
+        } else if ([key isEqualToString:@"sched_enable"]) {
+            // 关掉时段控制 = 立刻收回控制权, 不再让权
+            if (![val boolValue] && g_handover) {
+                g_handover = NO;
+                setHandoverLatch(NO);
+                NSFileLog(@"schedule disabled, take control back");
+            }
         } else if ([key isEqualToString:@"adv_predictive_inhibit_charge"]) {
             resetBatteryStatus();
         } else if ([key isEqualToString:@"adv_disable_inflow"]) {
@@ -958,17 +994,30 @@ NSDictionary* handleReq(NSDictionary* nsreq) {
             @"status": @0,
         };
     } else if ([api isEqualToString:@"get_bat_info"]) {
+        // 前台轮询时补一次实时值: 电池事件几秒才来一次, 电流需要在请求当下重新读
+        // 只合并实时字段, 不改全局 bat_info, 避免影响插拔检测的 old/new 比对
+        NSDictionary* payload = bat_info;
+        NSDictionary* live = nil;
+        if (getBatInfo(&live, YES) == 0 && live != nil) {
+            NSMutableDictionary* merged = [bat_info mutableCopy];
+            for (NSString* k in @[@"Amperage", @"InstantAmperage", @"Voltage", @"IsCharging", @"ExternalConnected", @"CurrentCapacity"]) {
+                if (live[k] != nil) {
+                    merged[k] = live[k];
+                }
+            }
+            payload = merged;
+        }
         if (gUPSPS.props != nil) {
             return @{
                 @"status": @0,
-                @"data": bat_info,
+                @"data": payload,
                 @"data_ups": gUPSPS.props,
             };
         }
         return @{
             @"status": @0,
             @"enable": @(g_enable), // for floatwnd
-            @"data": bat_info,
+            @"data": payload,
         };
     } else if ([api isEqualToString:@"get_statistics"]) {
         NSDictionary* conf = nsreq[@"conf"];

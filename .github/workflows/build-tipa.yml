@@ -10,9 +10,9 @@ permissions:
 
 env:
   APP_NAME: ChargeLimiter
-  MARKETING_VERSION: "1.6.4"
-  BUILD_NUMBER: "201"
-  TIPA_NAME: ChargeLimiterLite_1.6.4.201.tipa
+  MARKETING_VERSION: "1.6.5"
+  BUILD_NUMBER: "210"
+  TIPA_NAME: ChargeLimiterLite_1.6.5.210.tipa
 
 jobs:
   build:

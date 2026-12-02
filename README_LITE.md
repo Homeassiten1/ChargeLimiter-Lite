@@ -4,7 +4,7 @@
 思路是**扔掉原来的网页 UI，保留 daemon 的充电控制后端**，只暴露最常用的几项能力，并新增"按时段充电"。
 
 - Bundle ID：`chaoge.ChargeLimiterLite`（与旧版 `chaoge.ChargeLimiter` 可共存）
-- 版本：`1.6.4` / build `200`
+- 版本：`1.6.5` / build `210`
 - 本地端口：`1231`（旧版是 1230，避免两个 daemon 抢端口）
 - 配置/统计/日志：`/var/root/cldente.conf`、`cldente.db`、`cldente.log`（与旧版隔离）
 - URL Scheme：`cllite`
@@ -29,22 +29,27 @@
 
 页面底部"按时段控制"开关，逻辑在 daemon 的 `onBatteryEvent()` 里：
 
-| 时段 | 谁控制 | 行为 |
-| --- | --- | --- |
-| 让权窗口（默认 `22:00 ~ 06:00`） | 系统"优化电池充电"(OBC) | daemon 完全不写充电状态，进窗口时 `resetBatteryStatus()` 一次清掉自己的覆盖，之后由系统自己 hold 80% / 早上补满 |
-| 其余时间 | 本 daemon | 按"停止充电阈值"控制：充到阈值停充，掉到 `阈值-5%` 才恢复 |
+让权是**锁存**的：一旦交给系统，就不再按时间收回，只有拔线才归还。
 
-> 让权窗口和系统 OBC 是配套的：daemon 默认不再关闭系统的"优化电池充电"（`disable_smart_charge = NO`），并在启动/启用时确保它是开着的。手动"正在充电"开关优先级最高，窗口内点它仍然立刻生效，30 分钟后自动回到让权状态。
+| 事件 | 谁控制 | 行为 |
+| --- | --- | --- |
+| 到开始时间（默认 `22:00`）且插着电 | 系统"优化电池充电"(OBC) | `resetBatteryStatus()` **只做一次**，把白天打的 inhibit 清掉；之后 daemon 不写任何充电状态 |
+| 到结束时间（默认 `06:00`） | 仍然 OBC | 什么都不做，继续让权。哪怕已经 100%，也不收回 |
+| 拔出电源 | 本 daemon | `handover_latch` 清 `NO`，控制权归还；下次插电按"停止充电阈值"控制 |
+| 窗口内拔了又插 | 仍然 OBC | 锁存保持，不重复 reset |
+
+> 换句话说：**一天里拔过一次线，阈值控制才生效**。整天连着电源的日子，OBC 会一路管到 100%。
+> 让权依赖系统 OBC 是开着的（`disable_smart_charge = NO`，启动/启用时会自动确保打开）。手动"正在充电"开关优先级最高，30 分钟后回到当前状态。
 
 - 滚轮上下淡出用静态渐变遮罩（`.wfade`），不用 `-webkit-mask-image`——后者在 UIWebView 里滚动时会让整列数字不绘制。
 - 起止时间用"闹钟式"双列滚轮选（小时 00–23 / 分钟 00–59，1 分钟步进，**上下循环**），支持跨零点（22:00~06:00 这种）。
 - 阈值 50%–100%：滑块粗调 + `−` / `+` 按钮微调，保存时写入 `charge_above` 与 `charge_below = max(5, above - 5)`。
-- 起止时间设成相同 = 全天允许充满。
+- 起止时间设成相同 = 全天让权（拔线才退出）。
 
-- daemon 里有一个 30 秒的定时器，用来在时段边界（比如 22:00 整、06:00 整）自动切换，不依赖电池事件触发。
+- daemon 里有一个 30 秒的定时器：负责在开始时间自动进入让权，并轮询确认电源是否还在（拔电事件本身也会即时判定，定时器只是兜底）。
 - 手动"开始/停止充电"优先级最高，30 分钟内不被自动策略覆盖，插拔电源立即失效。
 
-配置项（`/var/root/cldente.conf`）：`sched_enable`、`allow_start`、`allow_end`、`charge_above`、`charge_below`、`mode`、`acc_charge` 等，原有键名全部保留。
+配置项（`/var/root/cldente.conf`）：`sched_enable`、`allow_start`、`allow_end`、`charge_above`、`charge_below`、`handover_latch`、`mode`、`acc_charge` 等，原有键名全部保留。
 
 ## 与旧版共存
 
