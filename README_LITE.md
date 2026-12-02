@@ -59,7 +59,22 @@ CI 走 GitHub Actions（`.github/workflows/build-tipa.yml`），macOS runner 上
 - `ChargeLimiter/`：app 壳（`ui.mm`，UIWebView）、daemon（`daemon.mm`）、私有 API 封装（`utils.mm`）
 - `www/`：纯手写单页 UI（无第三方库），旧版 vue/bootstrap 资源保留未删，避免 `float.html` / `history.html` 挂掉
 - `third_party/GCDWebServer/`：vendored GCDWebServer（Core/Requests/Responses，BSD）
+- `third_party/include/`：`IOKit/hid/IOHIDService.h` 的最小 shim（原工程依赖 Theos 私有头）
 - `scripts/build_gcdwebserver.sh`：静态框架构建脚本
+
+## 为了在纯 Xcode 环境（GitHub Actions）编译做的适配
+
+原工程绑死了 MonkeyDev + Theos，CI 上做了这些最小改动：
+
+- `kIOMasterPortDefault` → `MACH_PORT_NULL`（新 SDK 标记 iOS 不可用）
+- `IORegistryEntrySetCFProperties`、`posix_spawn_file_actions_addchdir_np` 用 `dlsym` 调用（符号还在，只是头文件 unavailable）
+- daemon 四个配置补 `INFOPLIST_FILE`（原本为空，Xcode 16 的 Validate 阶段会报错）
+- 悬浮窗的 HID 触摸拖动回调已移除（依赖私有 `IOHIDEvent*` API，且 Lite 不提供悬浮窗入口）
+- 链接时补 `-framework UIKit`（静态框架没有 autolink 记录）
+
+## 安装
+
+TrollStore 里直接打开 `ChargeLimiterLite_1.6.160.tipa` 安装，装完在桌面上是独立的一个 App（ID 与旧版不同）。
 
 ## 许可
 

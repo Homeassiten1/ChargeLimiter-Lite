@@ -10,3 +10,4 @@ LatestBuild
 .DS_Store
 .theos
 Readme2.md
+dist/
