@@ -806,7 +806,9 @@ static void initConf(BOOL reset) {
             }
         }
         // 迁移: 时段让权依赖系统"优化电池充电", 旧的 disable_smart_charge=YES 要纠正
-        if (getlocalKV(@"sched_enable").boolValue && getlocalKV(@"disable_smart_charge").boolValue) {
+        NSNumber* mig_sched = (NSNumber*)getlocalKV(@"sched_enable");
+        NSNumber* mig_dsc = (NSNumber*)getlocalKV(@"disable_smart_charge");
+        if (mig_sched.boolValue && mig_dsc.boolValue) {
             setlocalKV(@"disable_smart_charge", @NO);
         }
     }
