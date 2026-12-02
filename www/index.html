@@ -466,14 +466,6 @@
       opacity: .75;
     }
 
-    .now {
-      font-size: 13px;
-      color: var(--dim);
-      margin: 10px 4px 0;
-      text-align: center;
-      min-height: 18px;
-    }
-
     /* 充电协议 */
     .pd-list {
       margin-top: 6px;
@@ -617,19 +609,10 @@
     <button class="save" id="btnSave">保存设置</button>
   </div>
 
-  <div class="now" id="now"></div>
-
   <div class="sect-title">充电协议</div>
 
   <div class="card" style="padding:2px 16px 12px;">
     <div class="row" style="padding:12px 0;">
-      <div>
-        <div class="t">最大充电握手功率</div>
-      </div>
-      <div class="v-strong" id="pdPower">--</div>
-    </div>
-
-    <div class="row" style="padding:12px 0;border-top:1px solid var(--line);">
       <div>
         <div class="t">当前使用的协议</div>
       </div>
@@ -824,9 +807,6 @@
       }
 
       function paintProtocol(ad) {
-        var w = parseFloat(ad.Watts);
-        $('pdPower').textContent = (w > 0 ? Math.round(w) + 'W' : '--');
-
         var menu = ad.UsbHvcMenu;
         var idx = parseInt(ad.UsbHvcHvcIndex, 10);
         var list = $('pdList');
@@ -886,19 +866,6 @@
           $('th').value = th;
           paintTh(th);
         }
-
-        var text;
-        if (!schedOn) {
-          text = '当前：全天按阈值 ' + (parseInt(c.charge_above, 10) || 80) + '% 控制';
-        } else if (c.allow_window) {
-          text = '当前：允许充满时段（' + (c.allow_start || '22:00') + ' → ' + (c.allow_end || '06:00') + '）';
-        } else {
-          text = '当前：健康控制时段，充到 ' + (parseInt(c.charge_above, 10) || 80) + '% 停充';
-        }
-        if (c.manual_state === 0 || c.manual_state === 1) {
-          text += ' · 手动' + (c.manual_state === 1 ? '充电' : '停充') + '中';
-        }
-        $('now').textContent = text;
       }
 
       function splitTime(v, def) {
