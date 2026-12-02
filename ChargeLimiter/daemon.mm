@@ -188,6 +188,20 @@ static int getBatInfo(NSDictionary* __strong* pinfo, BOOL slim=YES) {
     return 0;
 }
 
+/* IORegistryEntrySetCFProperties 在新版 iOS SDK 里被标记为 unavailable(私有符号),
+ * 用 dlsym 拿符号调用, 保持原有行为不变 */
+typedef kern_return_t (*IORegistryEntrySetCFPropertiesFunc)(io_registry_entry_t entry, CFTypeRef properties);
+static kern_return_t IORegistryEntrySetCFPropertiesShim(io_registry_entry_t entry, CFTypeRef properties) {
+    static IORegistryEntrySetCFPropertiesFunc func = NULL;
+    if (func == NULL) {
+        func = (IORegistryEntrySetCFPropertiesFunc)dlsym(RTLD_DEFAULT, "IORegistryEntrySetCFProperties");
+    }
+    if (func == NULL) {
+        return KERN_FAILURE;
+    }
+    return func(entry, properties);
+}
+
 static int setInflowStatus(BOOL flag) {
     io_service_t serv = getIOPMPSServ();
     if (serv == IO_OBJECT_NULL) {
@@ -196,7 +210,7 @@ static int setInflowStatus(BOOL flag) {
     // iPhone>=8 ExternalConnected重置可消除120秒延迟,且更新系统充电图标
     NSMutableDictionary* props = [NSMutableDictionary new];
     props[@"ExternalConnected"] = @(flag);
-    kern_return_t ret = IORegistryEntrySetCFProperties(serv, (__bridge CFTypeRef)props);
+    kern_return_t ret = IORegistryEntrySetCFPropertiesShim(serv, (__bridge CFTypeRef)props);
     if (ret != 0) {
         return -2;
     }
@@ -247,7 +261,7 @@ static int setChargeStatus(BOOL flag) {
         props[@"IsCharging"] = @(flag);
         props[@"PredictiveChargingInhibit"] = @NO; // PredictiveChargingInhibit为IsCharging总开关
     }
-    kern_return_t ret = IORegistryEntrySetCFProperties(serv, (__bridge CFTypeRef)props);
+    kern_return_t ret = IORegistryEntrySetCFPropertiesShim(serv, (__bridge CFTypeRef)props);
     if (ret != 0) {
         return -2;
     }
@@ -279,7 +293,7 @@ static void resetBatteryStatus() {
     props[@"IsCharging"] = @YES;
     props[@"PredictiveChargingInhibit"] = @NO;
     props[@"ExternalConnected"] = @YES;
-    IORegistryEntrySetCFProperties(serv, (__bridge CFTypeRef)props);
+    IORegistryEntrySetCFPropertiesShim(serv, (__bridge CFTypeRef)props);
 }
 
 static void performAcccharge(BOOL flag) {
