@@ -1,0 +1,132 @@
+name: build-tipa
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  APP_NAME: ChargeLimiter
+  MARKETING_VERSION: "1.6"
+  BUILD_NUMBER: "160"
+  TIPA_NAME: ChargeLimiterLite_1.6.160.tipa
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install ldid
+        run: |
+          brew install ldid || {
+            git clone --depth 1 https://github.com/ProcursusTeam/ldid /tmp/ldid-src
+            make -C /tmp/ldid-src -j4
+            sudo cp /tmp/ldid-src/ldid /usr/local/bin/ldid
+          }
+          which ldid && ldid -h | head -2 || true
+
+      - name: Prepare /opt (framework + MonkeyDev stub)
+        run: |
+          sudo mkdir -p /opt/framework /opt/MonkeyDev/bin /opt/theos/vendor/include /opt/include /opt/lib
+          sudo chown -R "$(id -u):$(id -g)" /opt/framework
+          # MonkeyDev 的 md 打包工具在 CI 用不到（只生成 deb），用 stub 顶掉 ShellScript 阶段
+          printf '#!/bin/bash\necho "[stub] md $*"\nexit 0\n' > /tmp/md
+          sudo install -m 755 /tmp/md /opt/MonkeyDev/bin/md
+
+      - name: Build GCDWebServers static framework
+        run: |
+          chmod +x scripts/build_gcdwebserver.sh
+          ./scripts/build_gcdwebserver.sh
+
+      - name: Build app
+        run: |
+          set -o pipefail
+          PRODUCTS="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos"
+          # 提前建好 app 目录，避免 daemon 的 ShellScript 阶段 cp 失败（缺目录）
+          mkdir -p "$PRODUCTS/ChargeLimiter.app"
+          xcodebuild \
+            -project ChargeLimiter.xcodeproj \
+            -scheme ChargeLimiter \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            IPHONEOS_DEPLOYMENT_TARGET=14.0 \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            build 2>&1 | tee "$RUNNER_TEMP/build.log" | tail -n 60
+
+      - name: Package tipa
+        run: |
+          set -euo pipefail
+          PRODUCTS="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos"
+          APP="$PRODUCTS/ChargeLimiter.app"
+          DAEMON_APP="$PRODUCTS/ChargeLimiterDaemon.app"
+          ENT="ChargeLimiter/ChargeLimiter.entitlements"
+
+          test -d "$APP"
+          rm -rf Payload && mkdir -p Payload
+          cp -R "$APP" "Payload/ChargeLimiter.app"
+
+          # daemon 二进制：优先用 daemon target 产物，保证是最新构建
+          if [ -f "$DAEMON_APP/ChargeLimiterDaemon" ]; then
+            cp -f "$DAEMON_APP/ChargeLimiterDaemon" "Payload/ChargeLimiter.app/ChargeLimiterDaemon"
+          fi
+          test -f "Payload/ChargeLimiter.app/ChargeLimiterDaemon"
+
+          chmod +x "Payload/ChargeLimiter.app/ChargeLimiter" "Payload/ChargeLimiter.app/ChargeLimiterDaemon"
+          ldid -S"$ENT" "Payload/ChargeLimiter.app/ChargeLimiter"
+          ldid -S"$ENT" "Payload/ChargeLimiter.app/ChargeLimiterDaemon"
+
+          # 打日志便于排查
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "Payload/ChargeLimiter.app/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "Payload/ChargeLimiter.app/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "Payload/ChargeLimiter.app/Info.plist"
+          echo "---- entitlements of daemon ----"
+          ldid -e "Payload/ChargeLimiter.app/ChargeLimiterDaemon" | head -20
+
+          rm -f "$TIPA_NAME"
+          zip -qry "$TIPA_NAME" Payload
+          ls -lh "$TIPA_NAME"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChargeLimiterLite-tipa
+          path: ${{ env.TIPA_NAME }}
+          if-no-files-found: error
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log
+          if-no-files-found: ignore
+
+      - name: Create release
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.MARKETING_VERSION }}.${{ env.BUILD_NUMBER }}-b${{ github.run_number }}
+          name: ChargeLimiter Lite v${{ env.MARKETING_VERSION }} (${{ env.BUILD_NUMBER }})
+          body: |
+            ChargeLimiter Lite 自动构建
+            - 版本：${{ env.MARKETING_VERSION }} (${{ env.BUILD_NUMBER }})
+            - Bundle ID：chaoge.ChargeLimiterLite
+            - 构建号：${{ github.run_number }}
+            - 安装方式：TrollStore 直接打开 .tipa 安装
+          files: ${{ env.TIPA_NAME }}
+          fail_on_unmatched_files: true
