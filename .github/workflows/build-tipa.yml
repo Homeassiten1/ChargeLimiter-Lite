@@ -38,7 +38,9 @@ jobs:
       - name: Prepare /opt (framework + MonkeyDev stub)
         run: |
           sudo mkdir -p /opt/framework /opt/MonkeyDev/bin /opt/theos/vendor/include /opt/include /opt/lib
-          sudo chown -R "$(id -u):$(id -g)" /opt/framework
+          sudo chown -R "$(id -u):$(id -g)" /opt/framework /opt/theos/vendor/include
+          # 原工程的头文件搜索路径指向 Theos 的 vendor include，CI 里用 third_party/include 补齐私有头
+          cp -R third_party/include/* /opt/theos/vendor/include/
           # MonkeyDev 的 md 打包工具在 CI 用不到（只生成 deb），用 stub 顶掉 ShellScript 阶段
           printf '#!/bin/bash\necho "[stub] md $*"\nexit 0\n' > /tmp/md
           sudo install -m 755 /tmp/md /opt/MonkeyDev/bin/md
