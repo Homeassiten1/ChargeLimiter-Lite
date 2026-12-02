@@ -109,12 +109,12 @@ static io_service_t getIOPMPSServ() {
     if (serv == IO_OBJECT_NULL) {
         NSNumber* adv_prefer_smart = getlocalKV(@"adv_prefer_smart");
         if (adv_prefer_smart.boolValue) {
-            serv = IOServiceGetMatchingService(kIOMasterPortDefault, IOServiceMatching("AppleSmartBattery")); // >=iPhone8
+            serv = IOServiceGetMatchingService(MACH_PORT_NULL, IOServiceMatching("AppleSmartBattery")); // >=iPhone8
         }
         if (serv != IO_OBJECT_NULL) {
             g_use_smart = YES;
         } else {// SmartBattery not support, roll back to use IOPS
-            serv = IOServiceGetMatchingService(kIOMasterPortDefault, IOServiceMatching("IOPMPowerSource"));
+            serv = IOServiceGetMatchingService(MACH_PORT_NULL, IOServiceMatching("IOPMPowerSource"));
             // IOPMPowerSource:AppleARMPMUPowerSource:AppleARMPMUCharger
             //      IOAccessoryTransport:IOAccessoryPowerSource:AppleARMPMUAccessoryPS
             g_use_smart = NO;
@@ -507,8 +507,10 @@ static int parseHHMM(NSString* str) {
     if (parts.count != 2) {
         return -1;
     }
-    int h = parts[0].intValue;
-    int m = parts[1].intValue;
+    NSString* hs = parts[0];
+    NSString* ms = parts[1];
+    int h = hs.intValue;
+    int m = ms.intValue;
     if (h < 0 || h > 23 || m < 0 || m > 59) {
         return -1;
     }
@@ -517,7 +519,8 @@ static int parseHHMM(NSString* str) {
 
 // 是否处于"允许充满"时段, 支持跨零点; 起止时间相同视为全天允许
 static BOOL isInAllowWindow() {
-    if (!getlocalKV(@"sched_enable").boolValue) {
+    NSNumber* sched = getlocalKV(@"sched_enable");
+    if (!sched.boolValue) {
         return NO;
     }
     int start = parseHHMM(getlocalKV(@"allow_start"));
@@ -1217,7 +1220,7 @@ void detectUPSBattery() {
             exit(0);
         }
         getBatInfo(&bat_info);
-        gNotifyPort = IONotificationPortCreate(kIOMasterPortDefault);
+        gNotifyPort = IONotificationPortCreate(MACH_PORT_NULL);
         CFRunLoopSourceRef runSrc = IONotificationPortGetRunLoopSource(gNotifyPort);
         CFRunLoopAddSource(CFRunLoopGetCurrent(), runSrc, kCFRunLoopDefaultMode);
         io_service_t serv = getIOPMPSServ();
