@@ -4,7 +4,7 @@
 思路是**扔掉原来的网页 UI，保留 daemon 的充电控制后端**，只暴露最常用的几项能力，并新增"按时段充电"。
 
 - Bundle ID：`chaoge.ChargeLimiterLite`（与旧版 `chaoge.ChargeLimiter` 可共存）
-- 版本：`1.6.2` / build `180`
+- 版本：`1.6.3` / build `190`
 - 本地端口：`1231`（旧版是 1230，避免两个 daemon 抢端口）
 - 配置/统计/日志：`/var/root/cldente.conf`、`cldente.db`、`cldente.log`（与旧版隔离）
 - URL Scheme：`cllite`
@@ -19,11 +19,11 @@
 6. 充电功率（`AdapterDetails.Watts`，取不到时用 `Voltage × Current` 估算）
 
 
-## 主题与调试
+## 主题 / 峰值性能
 
 - 外观两态：标题栏右上角太阳 / 月亮图标一键切换，选择存 `localStorage`。切换时用 `cltheme://light|dark` 通知原生层同步状态栏文字颜色和窗口底色。
 - 页面顶部保留状态栏高度（原生注入 `--sat`/`--sab` CSS 变量），标题不再压到时间、电量上。
-- 调试日志：页面底部折叠面板，调 daemon 的 `get_log`，读 `/var/root/cldente.log` 尾部（最多 128 KB）最后 N 行；"复制全部"走 `set_pb` 的 JSContext 桥写剪贴板。
+- 峰值性能卡：上半显示真实 PPM 状态（daemon `get_conf` 的 `ppm_state`，来自 `getPerfManState()` 读 `com.apple.thermalmonitor.ageAwareMitigationState`），下半是 5 档模拟选择（无/正常/轻度/中度/重度），写 `set_conf key=ppm_simulate_mode`，落在 `com.apple.cltm` 的 `ppmSimulationMode`。模拟档位是否真的改变调度，取决于上游注入 powerd 的组件，本仓库不含该组件。
 
 ## 按时段充电
 
@@ -34,6 +34,7 @@
 | 允许充满时段（默认 `22:00 ~ 06:00`） | 视作"插电就充"，一直充到 100% 才停；掉到 95% 以下才补电 |
 | 其余时间（健康控制时段） | 按"停止充电阈值"控制：充到阈值停充，掉到 `阈值-5%` 才恢复 |
 
+- 滚轮上下淡出用静态渐变遮罩（`.wfade`），不用 `-webkit-mask-image`——后者在 UIWebView 里滚动时会让整列数字不绘制。
 - 起止时间用"闹钟式"双列滚轮选（小时 00–23 / 分钟 00–59，1 分钟步进，**上下循环**），支持跨零点（22:00~06:00 这种）。
 - 阈值 50%–100%，**1% 步进**：滑块粗调 + `−` / `+` 按钮微调，保存时写入 `charge_above` 与 `charge_below = max(5, above - 5)`。
 - 起止时间设成相同 = 全天允许充满。

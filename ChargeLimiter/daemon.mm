@@ -866,6 +866,7 @@ NSDictionary* handleReq(NSDictionary* nsreq) {
             kv[@"sys_boot"] = @(get_sys_boottime());
             kv[@"thermal_simulate_mode"] = getThermalSimulationMode();
             kv[@"ppm_simulate_mode"] = getPPMSimulationMode();
+            kv[@"ppm_state"] = getPerfManState();
             kv[@"use_smart"] = @(g_use_smart);
             kv[@"allow_window"] = @(isInAllowWindow());
             kv[@"manual_state"] = @(g_manual_state);

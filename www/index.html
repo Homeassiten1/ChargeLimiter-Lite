@@ -20,6 +20,7 @@
       --bg: #000;
       --card: #1c1c1e;
       --card2: #2c2c2e;
+      --card2t: rgba(44, 44, 46, 0);
       --line: #38383a;
       --txt: #fff;
       --dim: #8e8e93;
@@ -38,6 +39,7 @@
       --bg: #f2f2f7;
       --card: #fff;
       --card2: #ececf0;
+      --card2t: rgba(236, 236, 240, 0);
       --line: #d9d9de;
       --txt: #000;
       --dim: #8a8a8e;
@@ -336,7 +338,26 @@
       -webkit-overflow-scrolling: touch;
       text-align: center;
       min-width: 0;
-      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 20%, #000 80%, transparent 100%);
+    }
+
+    /* 用静态渐变遮罩代替 -webkit-mask-image: 后者在 UIWebView 里滚动时会导致整列不绘制 */
+    .wfade {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 16px;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .wfade.t {
+      top: 0;
+      background: linear-gradient(to bottom, var(--card2), var(--card2t));
+    }
+
+    .wfade.b {
+      bottom: 0;
+      background: linear-gradient(to top, var(--card2), var(--card2t));
     }
 
     .wcol::-webkit-scrollbar {
@@ -459,62 +480,40 @@
       min-height: 18px;
     }
 
-    /* 调试日志 */
-    .chev {
-      color: var(--dim);
-      font-size: 18px;
-      transition: transform .18s;
+    /* 峰值性能 */
+    .v-strong {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--txt);
+      white-space: nowrap;
     }
 
-    .chev.open {
-      transform: rotate(90deg);
-    }
-
-    .logbox {
-      display: none;
-      padding-bottom: 12px;
-    }
-
-    .logbox.open {
-      display: block;
-    }
-
-    .log-actions {
+    .ppm-seg {
       display: flex;
-      gap: 8px;
-      margin: 4px 0 8px;
+      gap: 2px;
+      background: var(--card2);
+      border-radius: 11px;
+      padding: 3px;
+      margin-top: 2px;
     }
 
-    .log-actions button {
+    .ppm-seg i {
       flex: 1;
-      border: 0;
-      border-radius: 10px;
-      padding: 9px;
+      text-align: center;
+      font-style: normal;
       font-size: 13px;
-      font-family: inherit;
+      line-height: 1;
+      padding: 9px 0;
+      border-radius: 9px;
+      color: var(--dim);
+      transition: background .15s, color .15s;
+    }
+
+    .ppm-seg i.on {
+      background: var(--card);
       color: var(--txt);
-      background: var(--card2);
+      font-weight: 600;
     }
-
-    .log-actions button:active {
-      opacity: .7;
-    }
-
-    pre.log {
-      margin: 0;
-      max-height: 320px;
-      overflow: auto;
-      -webkit-overflow-scrolling: touch;
-      background: var(--card2);
-      color: var(--txt);
-      border-radius: 10px;
-      padding: 10px;
-      font: 11px/1.5 ui-monospace, Menlo, monospace;
-      white-space: pre-wrap;
-      word-break: break-all;
-      -webkit-user-select: text;
-    }
-
     .toast {
       position: fixed;
       left: 50%;
@@ -614,6 +613,8 @@
         <div class="wh" id="wStart">
           <div class="wband"></div>
           <div class="wcols"></div>
+          <div class="wfade t"></div>
+          <div class="wfade b"></div>
         </div>
       </div>
       <div class="wgroup">
@@ -621,6 +622,8 @@
         <div class="wh" id="wEnd">
           <div class="wband"></div>
           <div class="wcols"></div>
+          <div class="wfade t"></div>
+          <div class="wfade b"></div>
         </div>
       </div>
     </div>
@@ -643,23 +646,25 @@
 
   <div class="now" id="now"></div>
 
-  <div class="sect-title">调试</div>
+  <div class="sect-title">峰值性能</div>
 
-  <div class="card" style="padding:2px 16px;">
-    <div class="row" id="rowLog">
+  <div class="card" style="padding:4px 16px 14px;">
+    <div class="row" style="padding-bottom:6px;">
       <div>
-        <div class="t">调试日志</div>
-        <div class="d">daemon 最近 200 行运行日志</div>
+        <div class="t">当前状态</div>
+        <div class="d">低温或电量不足时的峰值性能</div>
       </div>
-      <div class="chev" id="chevLog">›</div>
+      <div class="v-strong" id="ppmState">--</div>
     </div>
-    <div class="logbox" id="logBox">
-      <div class="log-actions">
-        <button id="btnLogRefresh">刷新</button>
-        <button id="btnLogCopy">复制全部</button>
-      </div>
-      <pre class="log" id="logText">展开后自动加载…</pre>
+
+    <div class="ppm-seg" id="ppmSeg">
+      <i data-val="off" class="on">无</i>
+      <i data-val="nominal">正常</i>
+      <i data-val="light">轻度</i>
+      <i data-val="moderate">中度</i>
+      <i data-val="heavy">重度</i>
     </div>
+    <div class="th-hint">模拟档位写入 com.apple.cltm 的 ppmSimulationMode</div>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -840,6 +845,9 @@
         CONF = c;
 
         $('ver').textContent = 'v' + (c.ver || '1.6.1');
+
+        $('ppmState').textContent = PPM_TEXT[c.ppm_state] || '--';
+        if (c.ppm_simulate_mode) markPPM(c.ppm_simulate_mode);
 
         $('swAcc').classList.toggle('on', !!c.acc_charge);
         var schedOn = (c.sched_enable === undefined) ? true : !!c.sched_enable;
@@ -1075,47 +1083,38 @@
         }
       };
 
-      /* ---------------- 调试日志 ---------------- */
-      var logOpen = false;
+      /* ---------------- 峰值性能 ---------------- */
+      var PPM_TEXT = {
+        enable: '性能管理已开启',
+        disable: '正常',
+        user_disable: '已手动关闭',
+        unknown: '未知',
+        off: '--'
+      };
 
-      function loadLog() {
-        $('logText').textContent = '加载中…';
-        post({ api: 'get_log', n: 200 }, function (r) {
-          if (!r || r.status !== 0) {
-            $('logText').textContent = '读取失败（daemon 未响应）';
-            return;
-          }
-          var t = r.data || '';
-          $('logText').textContent = t.length ? t : '(日志为空)';
-        });
+      function markPPM(val) {
+        var seg = $('ppmSeg');
+        var items = seg.getElementsByTagName('i');
+        for (var i = 0; i < items.length; i++) {
+          items[i].classList.toggle('on', items[i].getAttribute('data-val') === val);
+        }
       }
 
-      $('rowLog').onclick = function () {
-        logOpen = !logOpen;
-        $('logBox').classList.toggle('open', logOpen);
-        $('chevLog').classList.toggle('open', logOpen);
-        if (logOpen) loadLog();
-      };
-
-      $('btnLogRefresh').onclick = function (e) {
-        e.stopPropagation();
-        loadLog();
-      };
-
-      $('btnLogCopy').onclick = function (e) {
-        e.stopPropagation();
-        var txt = $('logText').textContent || '';
-        if (typeof window.set_pb === 'function') {
-          try { window.set_pb(txt); toast('已复制到剪贴板'); return; } catch (err) { }
+      (function bindPPM() {
+        var seg = $('ppmSeg');
+        var items = seg.getElementsByTagName('i');
+        for (var i = 0; i < items.length; i++) {
+          items[i].onclick = function () {
+            var val = this.getAttribute('data-val');
+            markPPM(val);
+            post({ api: 'set_conf', key: 'ppm_simulate_mode', val: val }, function (r) {
+              if (!r || r.status !== 0) { toast('设置失败'); return; }
+              toast('峰值性能：' + this.innerText);
+              pollConf();
+            }.bind(this));
+          };
         }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt).then(function () { toast('已复制到剪贴板'); },
-            function () { toast('复制失败'); });
-        } else {
-          toast('当前环境不支持复制');
-        }
-      };
-
+      })();
       /* ---------------- 轮询 ---------------- */
       function pollBat() { post({ api: 'get_bat_info' }, paintBat); }
       function pollConf() { post({ api: 'get_conf' }, paintConf); }
