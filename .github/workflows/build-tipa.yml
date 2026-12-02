@@ -65,6 +65,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            VALIDATE_PRODUCT=NO \
             IPHONEOS_DEPLOYMENT_TARGET=14.0 \
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=NO \
