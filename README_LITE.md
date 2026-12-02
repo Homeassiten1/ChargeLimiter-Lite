@@ -1,0 +1,66 @@
+# ChargeLimiter Lite
+
+基于 [lich4/ChargeLimiter](https://github.com/lich4/ChargeLimiter) v1.7（GPL-3.0）的精简二次开发版本。
+思路是**扔掉原来的网页 UI，保留 daemon 的充电控制后端**，只暴露最常用的几项能力，并新增"按时段充电"。
+
+- Bundle ID：`chaoge.ChargeLimiterLite`（与旧版 `chaoge.ChargeLimiter` 可共存）
+- 版本：`1.6` / build `160`
+- 本地端口：`1231`（旧版是 1230，避免两个 daemon 抢端口）
+- 配置/统计/日志：`/var/root/cldente.conf`、`cldente.db`、`cldente.log`（与旧版隔离）
+- URL Scheme：`cllite`
+
+## 界面保留的功能
+
+1. 开始充电 / 停止充电（手动，优先生效，插拔电源后自动恢复自动策略）
+2. 快速充电开关（`acc_charge`，即"插电时短时间内允许大电流快充"）
+3. 当前电量（大环 + 数字）
+4. 电池健康度 = `NominalChargeCapacity / DesignCapacity`
+5. 电池描述（`AdapterDetails.Description`，如 `pd charger` → 显示"PD 快充"）
+6. 充电功率（`AdapterDetails.Watts`，取不到时用 `Voltage × Current` 估算）
+
+## 按时段充电
+
+页面底部"按时段控制"开关，逻辑在 daemon 的 `onBatteryEvent()` 里：
+
+| 时段 | 行为 |
+| --- | --- |
+| 允许充满时段（默认 `22:00 ~ 06:00`） | 视作"插电就充"，一直充到 100% 才停；掉到 95% 以下才补电 |
+| 其余时间（健康控制时段） | 按"停止充电阈值"控制：充到阈值停充，掉到 `阈值-5%` 才恢复 |
+
+- 起止时间在页面上可选（小时 00–23 / 分钟 5 分钟步进），支持跨零点（22:00~06:00 这种）。
+- 起止时间设成相同 = 全天允许充满。
+- 阈值滑块范围 50%–100%，步进 5%，保存时同时写入 `charge_above` 与 `charge_below = above - 5`。
+- daemon 里有一个 30 秒的定时器，用来在时段边界（比如 22:00 整、06:00 整）自动切换，不依赖电池事件触发。
+- 手动"开始/停止充电"优先级最高，30 分钟内不被自动策略覆盖，插拔电源立即失效。
+
+配置项（`/var/root/cldente.conf`）：`sched_enable`、`allow_start`、`allow_end`、`charge_above`、`charge_below`、`mode`、`acc_charge` 等，原有键名全部保留。
+
+## 与旧版共存
+
+旧版 ChargeLimiter 若还在运行，两个 daemon 会同时写 `AppleSmartBattery` 属性、互相打架。
+装 Lite 后请**把旧版停用**（关掉旧版里的全局开关，或直接卸载）。端口和配置文件已经隔离，不会互相覆盖数据。
+
+## 构建
+
+CI 走 GitHub Actions（`.github/workflows/build-tipa.yml`），macOS runner 上：
+
+1. `brew install ldid`
+2. `scripts/build_gcdwebserver.sh` —— 把 `third_party/GCDWebServer` 编成静态 `GCDWebServers.framework` 放到 `/opt/framework`（工程里 `FRAMEWORK_SEARCH_PATHS = /opt/framework`）
+3. stub 掉 `/opt/MonkeyDev/bin/md`（原工程把打 deb 塞在 Run Script 里，出 tipa 用不到）
+4. `xcodebuild -scheme ChargeLimiter -configuration Release -sdk iphoneos ARCHS=arm64 CODE_SIGNING_ALLOWED=NO`
+5. 组装 `Payload/ChargeLimiter.app`（放入 `ChargeLimiterDaemon` 二进制），`ldid -S` 打 entitlements，zip 成 `.tipa`
+
+产物在 Actions 的 artifact 与 Release 里，TrollStore 直接打开 `.tipa` 安装即可。
+
+本地构建的话，需要 MonkeyDev + Theos 环境（原工程要求），或者直接改 CI 脚本在 macOS 上跑。
+
+## 目录说明
+
+- `ChargeLimiter/`：app 壳（`ui.mm`，UIWebView）、daemon（`daemon.mm`）、私有 API 封装（`utils.mm`）
+- `www/`：纯手写单页 UI（无第三方库），旧版 vue/bootstrap 资源保留未删，避免 `float.html` / `history.html` 挂掉
+- `third_party/GCDWebServer/`：vendored GCDWebServer（Core/Requests/Responses，BSD）
+- `scripts/build_gcdwebserver.sh`：静态框架构建脚本
+
+## 许可
+
+原项目 GPL-3.0，本项目同样遵循 GPL-3.0，见 `LICENSE`。

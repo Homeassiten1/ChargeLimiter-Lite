@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="shortcut icon" href="favicon.ico" />
+  <title>ChargeLimiter</title>
+  <style>
+    :root {
+      --bg: #000;
+      --card: #1c1c1e;
+      --card2: #2c2c2e;
+      --line: #38383a;
+      --txt: #fff;
+      --dim: #8e8e93;
+      --green: #30d158;
+      --orange: #ff9f0a;
+      --red: #ff453a;
+      --blue: #0a84ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 14px 14px 36px;
+      background: var(--bg);
+      color: var(--txt);
+      font: 15px/1.45 -apple-system, "PingFang SC", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+
+    .top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin: 4px 4px 14px;
+    }
+
+    .top h1 {
+      font-size: 20px;
+      font-weight: 600;
+      margin: 0;
+      letter-spacing: .3px;
+    }
+
+    .top span {
+      font-size: 12px;
+      color: var(--dim);
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .batt {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .ring {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: conic-gradient(#30d158 0deg, #30d158 0deg, #2c2c2e 0deg, #2c2c2e 360deg);
+      position: relative;
+    }
+
+    .ring::after {
+      content: "";
+      position: absolute;
+      inset: 9px;
+      border-radius: 50%;
+      background: var(--card);
+    }
+
+    .ring b {
+      position: relative;
+      z-index: 1;
+      font-size: 24px;
+      font-weight: 600;
+    }
+
+    .batt-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .state {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .sub {
+      font-size: 13px;
+      color: var(--dim);
+      line-height: 1.5;
+    }
+
+    .grid3 {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .grid3 > div {
+      flex: 1;
+      background: var(--card);
+      border-radius: 12px;
+      padding: 12px 10px;
+      text-align: center;
+      min-width: 0;
+    }
+
+    .grid3 .k {
+      font-size: 12px;
+      color: var(--dim);
+      margin-bottom: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .grid3 .v {
+      font-size: 17px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .btns {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .btn {
+      flex: 1;
+      border: 0;
+      border-radius: 13px;
+      padding: 15px 8px;
+      font-size: 16px;
+      font-weight: 600;
+      color: #fff;
+      background: var(--card2);
+      font-family: inherit;
+    }
+
+    .btn.primary {
+      background: var(--green);
+      color: #000;
+    }
+
+    .btn.danger {
+      background: var(--orange);
+      color: #000;
+    }
+
+    .btn:active {
+      opacity: .75;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .row:first-child {
+      border-top: 0;
+    }
+
+    .row .t {
+      font-size: 15px;
+    }
+
+    .row .d {
+      font-size: 12px;
+      color: var(--dim);
+      margin-top: 2px;
+    }
+
+    .switch {
+      width: 51px;
+      height: 31px;
+      border-radius: 16px;
+      background: var(--card2);
+      position: relative;
+      flex: 0 0 auto;
+      transition: background .18s;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 27px;
+      height: 27px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform .18s;
+    }
+
+    .switch.on {
+      background: var(--green);
+    }
+
+    .switch.on::after {
+      transform: translateX(20px);
+    }
+
+    .sect-title {
+      font-size: 13px;
+      color: var(--dim);
+      margin: 18px 6px 8px;
+      letter-spacing: .5px;
+    }
+
+    .time-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .time-row .label {
+      flex: 1;
+      font-size: 15px;
+    }
+
+    select {
+      -webkit-appearance: none;
+      appearance: none;
+      background: var(--card2);
+      color: var(--txt);
+      border: 0;
+      border-radius: 9px;
+      padding: 9px 10px;
+      font-size: 16px;
+      font-family: inherit;
+      text-align: center;
+      min-width: 62px;
+    }
+
+    .colon {
+      color: var(--dim);
+    }
+
+    .range-wrap {
+      padding: 6px 0 2px;
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--card2);
+      outline: none;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #fff;
+    }
+
+    .range-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--dim);
+      margin-top: 8px;
+    }
+
+    .save {
+      width: 100%;
+      margin-top: 12px;
+      border: 0;
+      border-radius: 13px;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: 600;
+      background: var(--blue);
+      color: #fff;
+      font-family: inherit;
+    }
+
+    .save:active {
+      opacity: .75;
+    }
+
+    .now {
+      font-size: 13px;
+      color: var(--dim);
+      margin: 10px 4px 0;
+      text-align: center;
+      min-height: 18px;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      background: rgba(60, 60, 67, .95);
+      color: #fff;
+      font-size: 14px;
+      padding: 10px 18px;
+      border-radius: 20px;
+      opacity: 0;
+      transition: opacity .2s;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+
+    body.light {
+      --bg: #f2f2f7;
+      --card: #fff;
+      --card2: #e9e9ed;
+      --line: #d8d8dc;
+      --txt: #000;
+      --dim: #8a8a8e;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="top">
+    <h1>ChargeLimiter</h1>
+    <span id="ver"></span>
+  </div>
+
+  <div class="card batt">
+    <div class="ring" id="ring"><b id="cap">--</b></div>
+    <div class="batt-info">
+      <div class="state" id="state">读取中…</div>
+      <div class="sub" id="stateSub">等待服务响应</div>
+    </div>
+  </div>
+
+  <div class="grid3">
+    <div>
+      <div class="k">健康度</div>
+      <div class="v" id="health">--</div>
+    </div>
+    <div>
+      <div class="k">电池描述</div>
+      <div class="v" id="desc">--</div>
+    </div>
+    <div>
+      <div class="k">充电功率</div>
+      <div class="v" id="watts">--</div>
+    </div>
+  </div>
+
+  <div class="btns">
+    <button class="btn primary" id="btnCharge">开始充电</button>
+    <button class="btn danger" id="btnStop">停止充电</button>
+  </div>
+
+  <div class="card" style="padding:2px 16px;">
+    <div class="row">
+      <div>
+        <div class="t">快速充电</div>
+        <div class="d">关闭飞行模式 / WiFi / 蓝牙，降低屏幕亮度</div>
+      </div>
+      <div class="switch" id="swAcc"></div>
+    </div>
+  </div>
+
+  <div class="sect-title">充电时段</div>
+
+  <div class="card" style="padding:4px 16px 16px;">
+    <div class="row" style="padding-bottom:4px;">
+      <div>
+        <div class="t">按时段控制</div>
+        <div class="d">关闭后全天按停止阈值控制</div>
+      </div>
+      <div class="switch on" id="swSched"></div>
+    </div>
+
+    <div class="time-row">
+      <div class="label">允许充满</div>
+      <select id="sh"></select><span class="colon">:</span><select id="sm"></select>
+      <span class="colon">→</span>
+      <select id="eh"></select><span class="colon">:</span><select id="em"></select>
+    </div>
+
+    <div class="time-row" style="padding-top:8px;">
+      <div class="label">停止充电阈值</div>
+      <div style="font-size:17px;font-weight:600;" id="thLabel">80%</div>
+    </div>
+
+    <div class="range-wrap">
+      <input type="range" id="th" min="50" max="100" step="5" value="80" />
+      <div class="range-label"><span>50%</span><span>其余时间生效</span><span>100%</span></div>
+    </div>
+
+    <button class="save" id="btnSave">保存设置</button>
+  </div>
+
+  <div class="now" id="now"></div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+
+      // 供原生层调用, 避免 js 异常
+      window.app = {
+        switch_dark: function (dark) {
+          document.body.classList.toggle('light', !dark);
+        }
+      };
+
+      function post(obj, cb) {
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', '/', true);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.timeout = 4000;
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState !== 4) return;
+          var r = null;
+          try { r = JSON.parse(xhr.responseText); } catch (e) { r = null; }
+          if (cb) cb(r);
+        };
+        xhr.send(JSON.stringify(obj));
+      }
+
+      function toast(msg) {
+        var t = $('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(function () { t.classList.remove('show'); }, 1400);
+      }
+
+      var CONF = {};
+
+      function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+      function fillSelect(sel, list) {
+        var html = '';
+        for (var i = 0; i < list.length; i++) {
+          html += '<option value="' + list[i] + '">' + list[i] + '</option>';
+        }
+        sel.innerHTML = html;
+      }
+
+      function initSelects() {
+        var hours = [], mins = [];
+        for (var h = 0; h < 24; h++) hours.push(pad(h));
+        for (var m = 0; m < 60; m += 5) mins.push(pad(m));
+        fillSelect($('sh'), hours); fillSelect($('eh'), hours);
+        fillSelect($('sm'), mins); fillSelect($('em'), mins);
+      }
+
+      function splitTime(v, def) {
+        if (typeof v !== 'string' || v.indexOf(':') < 0) v = def;
+        var p = v.split(':');
+        return [pad(parseInt(p[0], 10) || 0), pad(Math.floor((parseInt(p[1], 10) || 0) / 5) * 5)];
+      }
+
+      function descText(d) {
+        if (!d) return '未接入';
+        var map = {
+          'pd charger': 'PD 快充',
+          'usb brick': 'USB 充电',
+          'usb host': 'USB 主机',
+          'batt': '电池供电'
+        };
+        var k = String(d).toLowerCase();
+        return map[k] || String(d);
+      }
+
+      function paintBat(r) {
+        if (!r || r.status !== 0 || !r.data) return;
+        var d = r.data;
+        var cap = parseInt(d.CurrentCapacity, 10);
+        if (isNaN(cap)) cap = 0;
+
+        var design = parseFloat(d.DesignCapacity) || 0;
+        var nominal = parseFloat(d.NominalChargeCapacity) || 0;
+        var health = design > 0 ? Math.round(nominal / design * 1000) / 10 : 0;
+
+        var ad = d.AdapterDetails || {};
+        var charging = !!d.IsCharging;
+        var plugged = !!d.ExternalConnected || !!d.ExternalChargeCapable || (ad.Description != null);
+        var watts = parseFloat(ad.Watts);
+        if (isNaN(watts) && ad.Voltage && ad.Current) watts = Math.round(ad.Voltage * ad.Current / 1000) / 1000;
+
+        var deg = cap * 3.6;
+        var color = cap >= 80 ? '#30d158' : (cap >= 30 ? '#ff9f0a' : '#ff453a');
+        $('cap').textContent = cap + '%';
+        $('ring').style.background = 'conic-gradient(' + color + ' 0deg, ' + color + ' ' + deg + 'deg, #2c2c2e ' + deg + 'deg, #2c2c2e 360deg)';
+
+        var state, sub;
+        if (!plugged) {
+          state = '未接电源';
+          sub = '电池供电中';
+        } else if (charging) {
+          state = '充电中';
+          sub = '电量 ' + cap + '% · ' + (CONF.allow_window ? '允许充满时段' : '阈值 ' + (CONF.charge_above || 80) + '%');
+        } else {
+          state = '已停充';
+          sub = '电源直供设备，电池不充电';
+        }
+        $('state').textContent = state;
+        $('stateSub').textContent = sub;
+
+        $('health').textContent = health > 0 ? (health + '%') : '--';
+        $('desc').textContent = descText(ad.Description);
+        $('watts').textContent = (watts > 0 ? watts + ' W' : '--');
+      }
+
+      function paintConf(r) {
+        if (!r || r.status !== 0 || !r.data) return;
+        var c = r.data;
+        CONF = c;
+
+        $('ver').textContent = 'v' + (c.ver || '1.6');
+
+        $('swAcc').classList.toggle('on', !!c.acc_charge);
+        var schedOn = (c.sched_enable === undefined) ? true : !!c.sched_enable;
+        $('swSched').classList.toggle('on', schedOn);
+
+        var s = splitTime(c.allow_start, '22:00');
+        var e = splitTime(c.allow_end, '06:00');
+        $('sh').value = s[0]; $('sm').value = s[1];
+        $('eh').value = e[0]; $('em').value = e[1];
+
+        var th = parseInt(c.charge_above, 10) || 80;
+        $('th').value = th;
+        $('thLabel').textContent = th + '%';
+
+        var text;
+        if (!schedOn) {
+          text = '当前：全天按阈值 ' + th + '% 控制';
+        } else if (c.allow_window) {
+          text = '当前：允许充满时段（' + (c.allow_start || '22:00') + ' → ' + (c.allow_end || '06:00') + '）';
+        } else {
+          text = '当前：健康控制时段，充到 ' + th + '% 停充';
+        }
+        if (c.manual_state === 0 || c.manual_state === 1) {
+          text += ' · 手动' + (c.manual_state === 1 ? '充电' : '停充') + '中';
+        }
+        $('now').textContent = text;
+      }
+
+      function pollBat() {
+        post({ api: 'get_bat_info' }, paintBat);
+      }
+
+      function pollConf() {
+        post({ api: 'get_conf' }, paintConf);
+      }
+
+      $('btnCharge').onclick = function () {
+        post({ api: 'set_manual_charge', flag: true }, function (r) {
+          toast(r && r.status === 0 ? '已开始充电' : '操作失败');
+          pollBat(); pollConf();
+        });
+      };
+
+      $('btnStop').onclick = function () {
+        post({ api: 'set_manual_charge', flag: false }, function (r) {
+          toast(r && r.status === 0 ? '已停止充电' : '操作失败');
+          pollBat(); pollConf();
+        });
+      };
+
+      $('swAcc').onclick = function () {
+        var on = !this.classList.contains('on');
+        var self = this;
+        post({ api: 'set_conf', key: 'acc_charge', val: on }, function (r) {
+          if (r && r.status === 0) {
+            self.classList.toggle('on', on);
+            toast(on ? '快速充电已开启' : '快速充电已关闭');
+          } else {
+            toast('设置失败');
+          }
+        });
+      };
+
+      $('swSched').onclick = function () {
+        var on = !this.classList.contains('on');
+        var self = this;
+        post({ api: 'set_conf', key: 'sched_enable', val: on }, function (r) {
+          if (r && r.status === 0) {
+            self.classList.toggle('on', on);
+            toast(on ? '已开启时段控制' : '已关闭时段控制');
+            pollConf();
+          } else {
+            toast('设置失败');
+          }
+        });
+      };
+
+      $('th').oninput = function () {
+        $('thLabel').textContent = this.value + '%';
+      };
+
+      $('btnSave').onclick = function () {
+        var start = $('sh').value + ':' + $('sm').value;
+        var end = $('eh').value + ':' + $('em').value;
+        var above = parseInt($('th').value, 10);
+        var below = Math.max(5, above - 5);
+
+        var list = [
+          { api: 'set_conf', key: 'allow_start', val: start },
+          { api: 'set_conf', key: 'allow_end', val: end },
+          { api: 'set_conf', key: 'charge_above', val: above },
+          { api: 'set_conf', key: 'charge_below', val: below }
+        ];
+        var left = list.length, ok = true;
+        for (var i = 0; i < list.length; i++) {
+          (function (item) {
+            post(item, function (r) {
+              if (!r || r.status !== 0) ok = false;
+              if (--left === 0) {
+                toast(ok ? '已保存' : '保存失败');
+                pollConf(); pollBat();
+              }
+            });
+          })(list[i]);
+        }
+      };
+
+      initSelects();
+      pollConf();
+      pollBat();
+      setInterval(pollBat, 1500);
+      setInterval(pollConf, 5000);
+    })();
+  </script>
+</body>
+
+</html>
