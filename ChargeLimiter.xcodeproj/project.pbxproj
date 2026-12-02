@@ -805,7 +805,7 @@
 				MonkeyDevInstallOnAnyBuild = YES;
 				MonkeyDevPath = /opt/MonkeyDev;
 				MonkeyDevTheosPath = /opt/theos;
-				PRODUCT_BUNDLE_IDENTIFIER = "chaoge.${TARGET_NAME}";
+				PRODUCT_BUNDLE_IDENTIFIER = chaoge.ChargeLimiterLite;
 				CURRENT_PROJECT_VERSION = 160;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -847,7 +847,7 @@
 				MonkeyDevInstallOnAnyBuild = YES;
 				MonkeyDevPath = /opt/MonkeyDev;
 				MonkeyDevTheosPath = /opt/theos;
-				PRODUCT_BUNDLE_IDENTIFIER = "chaoge.${TARGET_NAME}";
+				PRODUCT_BUNDLE_IDENTIFIER = chaoge.ChargeLimiterLite;
 				CURRENT_PROJECT_VERSION = 160;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";

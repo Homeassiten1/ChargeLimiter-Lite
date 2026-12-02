@@ -98,6 +98,11 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "Payload/ChargeLimiter.app/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "Payload/ChargeLimiter.app/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "Payload/ChargeLimiter.app/Info.plist"
+          BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "Payload/ChargeLimiter.app/Info.plist")
+          if [ "$BID" != "chaoge.ChargeLimiterLite" ]; then
+            echo "unexpected bundle id: $BID"
+            exit 1
+          fi
           echo "---- entitlements of daemon ----"
           ldid -e "Payload/ChargeLimiter.app/ChargeLimiterDaemon" | head -20
 
